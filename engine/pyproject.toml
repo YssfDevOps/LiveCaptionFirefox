@@ -1,0 +1,31 @@
+[project]
+name = "livecaptions-engine"
+version = "0.1.0"
+description = "Motor local de subtítulos en tiempo real"
+requires-python = "==3.13.*"
+dependencies = [
+    "faster-whisper==1.2.1",
+    "ctranslate2==4.9.2",
+    "nvidia-cublas-cu12==12.9.2.10",
+    "nvidia-cudnn-cu12==9.29.0.40",
+    "proc-tap==1.1.1",
+    "PyAudioWPatch==0.2.12.9",
+    "websockets==17.4",
+    "psutil==7.2.2",
+    "numpy==2.5.5",
+    "scipy==1.18.1",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "pytest-asyncio==1.5.0"]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["hardware: usa los dispositivos de audio reales de este PC"]

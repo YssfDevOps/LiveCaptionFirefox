@@ -1,0 +1,9 @@
+engine/runtime/
+engine/models/
+engine/.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+extension/tests/output/
+web-ext-artifacts/
+.superpowers/
