@@ -54,6 +54,10 @@ class Transcriber:
             initial_prompt=prompt or None,
             word_timestamps=True,
             condition_on_previous_text=False,
+            # Sin reintentos a otras temperaturas: multiplican el retraso. A cambio se
+            # descartan los bucles de texto repetido.
+            temperature=0.0,
         )
-        words = [Word(w.start, w.end, w.word) for s in segments for w in s.words or ()]
+        words = [Word(w.start, w.end, w.word) for s in segments
+                 if s.compression_ratio <= 2.4 for w in s.words or ()]
         return words, info.language
