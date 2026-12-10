@@ -1,6 +1,6 @@
 // Dibuja los subtítulos sobre el vídeo de esta página o de este frame.
 (() => {
-  const { pickVideo, overlayBox } = globalThis.LiveCaptionsLayout;
+  const { pickVideo, videoScore, overlayBox } = globalThis.LiveCaptionsLayout;
   const FINAL_LINGER_MS = 4000;
   const REFRESH_MS = 250;
 
@@ -11,6 +11,29 @@
   let partialEl = null;
   let hideTimer = null;
   let refreshTimer = null;
+  let reportedScore = -1;
+  let scoreTimer = null;
+
+  function measure() {
+    const videos = [...document.querySelectorAll('video')];
+    const rects = videos.map((video) => video.getBoundingClientRect());
+    return {
+      rects,
+      list: videos.map((video, i) => ({
+        width: rects[i].width, height: rects[i].height, paused: video.paused, visible: isVisible(rects[i]),
+      })),
+    };
+  }
+
+  // El background elige un solo frame (el del mejor vídeo) para dibujar los subtítulos.
+  function report() {
+    if (!settings) return;
+    const score = videoScore(measure().list);
+    if (score !== reportedScore) {
+      reportedScore = score;
+      browser.runtime.sendMessage({ type: 'frameScore', score }).catch(() => {});
+    }
+  }
 
   const STYLE = `
     :host { all: initial; }
@@ -86,12 +109,10 @@
   }
 
   function place() {
+    report();
     if (!host || !settings) return;
-    const videos = [...document.querySelectorAll('video')];
-    const rects = videos.map((video) => video.getBoundingClientRect());
-    const index = pickVideo(videos.map((video, i) => ({
-      width: rects[i].width, height: rects[i].height, paused: video.paused, visible: isVisible(rects[i]),
-    })));
+    const { rects, list } = measure();
+    const index = pickVideo(list);
     box.hidden = index < 0;
     if (index < 0) return;
     const layout = overlayBox(rects[index], { width: window.innerWidth, height: window.innerHeight }, settings);
@@ -117,8 +138,18 @@
     }
   }
 
+  function clear() {
+    clearTimeout(hideTimer);
+    if (committedEl) {
+      committedEl.textContent = '';
+      partialEl.textContent = '';
+    }
+  }
+
   function remove() {
     settings = null;
+    reportedScore = -1;
+    clearInterval(scoreTimer);
     clearTimeout(hideTimer);
     clearInterval(refreshTimer);
     document.removeEventListener('fullscreenchange', raise);
@@ -128,10 +159,17 @@
     host = null;
   }
 
+  // Al cargar (o recargar) pregunta si la pestaña tiene los subtítulos activos.
+  browser.runtime.sendMessage({ type: 'frameReady' }).catch(() => {});
+
   browser.runtime.onMessage.addListener((message) => {
     if (message.type === 'settings') {
+      const first = !settings;
       settings = message.settings;
+      if (first) scoreTimer = setInterval(report, 1000);
       place();
+    } else if (message.type === 'clear') {
+      clear();
     } else if (message.type === 'caption') {
       showCaption(message);
     } else if (message.type === 'hide') {

@@ -2,20 +2,23 @@
 globalThis.LiveCaptionsLayout = (() => {
   const MARGIN = 0.06; // separación respecto al borde del vídeo, en fracción de su altura
 
+  function score(video) {
+    const area = video.width * video.height;
+    if (!video.visible || area <= 0) return 0;
+    // Cualquier vídeo en reproducción gana a uno en pausa.
+    return area + (video.paused ? 0 : 1e12);
+  }
+
   function pickVideo(videos) {
     let best = -1;
-    let bestScore = 0;
     videos.forEach((video, index) => {
-      const area = video.width * video.height;
-      if (!video.visible || area <= 0) return;
-      // Cualquier vídeo en reproducción gana a uno en pausa.
-      const score = area + (video.paused ? 0 : 1e12);
-      if (score > bestScore) {
-        best = index;
-        bestScore = score;
-      }
+      if (score(video) > 0 && (best < 0 || score(video) > score(videos[best]))) best = index;
     });
     return best;
+  }
+
+  function videoScore(videos) {
+    return Math.max(0, ...videos.map(score));
   }
 
   function overlayBox(rect, viewport, settings) {
@@ -32,5 +35,5 @@ globalThis.LiveCaptionsLayout = (() => {
     return box;
   }
 
-  return { pickVideo, overlayBox };
+  return { pickVideo, videoScore, overlayBox };
 })();

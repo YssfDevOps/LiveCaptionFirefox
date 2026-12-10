@@ -43,8 +43,12 @@ function dispatch(event) {
   for (const message of out.send) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
   }
-  for (const { tabId, message } of out.toTab) {
-    browser.tabs.sendMessage(tabId, message).catch(() => {});
+  for (const { tabId, frameId, message } of out.toTab) {
+    const options = frameId === undefined ? undefined : { frameId };
+    browser.tabs.sendMessage(tabId, message, options).catch(() => {
+      // Ese frame ya no existe (recarga, navegación): se elige otro.
+      if (frameId !== undefined) dispatch({ type: 'frameGone', tabId, frameId });
+    });
   }
   if (out.connect && !socket) connect();
   if (out.reconnectIn !== null) {
@@ -82,6 +86,11 @@ browser.runtime.onMessage.addListener((message, sender) => {
   if (sender.id !== browser.runtime.id) return undefined;
   if (message.type === 'getState') return Promise.resolve(publicState());
   if (message.type === 'toggle') return toggle(message.tabId).then(publicState);
+  if (sender.tab && message.type === 'frameReady') {
+    dispatch({ type: 'frameReady', tabId: sender.tab.id, frameId: sender.frameId });
+  } else if (sender.tab && message.type === 'frameScore' && Number.isFinite(message.score)) {
+    dispatch({ type: 'frameScore', tabId: sender.tab.id, frameId: sender.frameId, score: message.score });
+  }
   return undefined;
 });
 
@@ -100,6 +109,7 @@ browser.storage.onChanged.addListener((changes, area) => {
 browser.tabs.onRemoved.addListener((tabId) => dispatch({ type: 'tabClosed', tabId }));
 
 browser.tabs.onUpdated.addListener((tabId, change) => {
+  if (change.status === 'loading') dispatch({ type: 'pageLoading', tabId });
   // Cambiar de vídeo dentro del mismo sitio no apaga los subtítulos; salir del sitio sí.
   if (tabId === state.activeTab && change.url && originOf(change.url) !== activeOrigin) {
     dispatch({ type: 'navigated', tabId });

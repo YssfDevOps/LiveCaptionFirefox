@@ -180,6 +180,31 @@ try {
     await page.screenshot({ path: join(output, '5-iframe.png') });
   });
 
+  await check('tras recargar la página los subtítulos siguen', async () => {
+    await page.reload();
+    const frame = page.frames().find((f) => f.url().endsWith('/normal.html'));
+    await frame.waitForFunction(() => document.querySelector('video')?.readyState >= 2);
+    await new Promise((r) => setTimeout(r, 800));
+    caption('Still here after a reload');
+    await new Promise((r) => setTimeout(r, 500));
+    assert.ok((await overlay(frame))?.open, 'sin overlay tras recargar');
+  });
+
+  await check('con dos vídeos solo dibuja el frame del que se reproduce', async () => {
+    await ext.evaluate(() => browser.runtime.sendMessage({ type: 'getState' }).then(async (s) => {
+      if (s.activeTab !== null) await browser.runtime.sendMessage({ type: 'toggle', tabId: s.activeTab });
+    }));
+    await enable(`${site}/two.html`);
+    await new Promise((r) => setTimeout(r, 1500));
+    caption('Only one copy of this line');
+    await new Promise((r) => setTimeout(r, 500));
+    const frame = page.frames().find((f) => f.url().endsWith('/normal.html'));
+    assert.ok((await overlay(frame))?.open, 'sin overlay en el iframe que se reproduce');
+    const top = await overlay();
+    assert.ok(!top?.open, 'overlay duplicado en la página principal');
+    await page.screenshot({ path: join(output, '7-two-videos.png') });
+  });
+
   await check('el motor se reinicia y la conexión vuelve sola', async () => {
     const before = engine.starts;
     engine.socket.terminate();

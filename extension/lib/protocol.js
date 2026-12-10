@@ -16,7 +16,17 @@ export function initialState(token, settings) {
     attempt: 0,
     problem: null, // null | 'engine' | 'token'
     engine: { state: 'stopped', source: '', message: '' },
+    frames: {}, // frameId -> puntuación de su mejor vídeo, en la pestaña activa
+    captionFrame: null, // frame que dibuja los subtítulos; null = todos hasta saberlo
   };
+}
+
+function bestFrame(frames) {
+  let best = null;
+  for (const [frameId, score] of Object.entries(frames)) {
+    if (score > 0 && (best === null || score > frames[best])) best = frameId;
+  }
+  return best === null ? null : Number(best);
 }
 
 function startMessage(settings) {
@@ -40,7 +50,7 @@ export function reduce(state, event) {
         toTab.push({ tabId: state.activeTab, message: { type: 'hide' } });
       }
       toTab.push({ tabId: event.tabId, message: { type: 'settings', settings: state.settings } });
-      const next = { ...state, activeTab: event.tabId };
+      const next = { ...state, activeTab: event.tabId, frames: {}, captionFrame: null };
       const send = state.socket === 'ready' && state.activeTab === null ? [startMessage(state.settings)] : [];
       const connect = wantsConnection(next);
       return result(connect ? { ...next, socket: 'connecting' } : next, { toTab, send, connect });
@@ -53,7 +63,8 @@ export function reduce(state, event) {
       }
       const toTab = event.type === 'tabClosed' ? [] : [{ tabId: state.activeTab, message: { type: 'hide' } }];
       const send = state.socket === 'ready' ? [{ type: 'stop' }] : [];
-      return result({ ...state, activeTab: null, problem: state.problem === 'token' ? 'token' : null,
+      return result({ ...state, activeTab: null, frames: {}, captionFrame: null,
+        problem: state.problem === 'token' ? 'token' : null,
         engine: { state: 'stopped', source: '', message: '' } }, { send, toTab });
     }
     case 'socketOpen':
@@ -85,6 +96,29 @@ export function reduce(state, event) {
         toTab: [{ tabId: state.activeTab, message: { type: 'settings', settings: event.settings } }],
       });
     }
+    case 'frameReady':
+      // Un frame recién cargado (recarga, navegación, iframe tardío) aún no sabe que está activo.
+      if (event.tabId !== state.activeTab) return result(state);
+      return result(state, { toTab: [{ tabId: event.tabId, frameId: event.frameId,
+        message: { type: 'settings', settings: state.settings } }] });
+    case 'frameScore': {
+      if (event.tabId !== state.activeTab) return result(state);
+      const frames = { ...state.frames, [event.frameId]: event.score };
+      const captionFrame = bestFrame(frames);
+      const toTab = state.captionFrame !== null && captionFrame !== state.captionFrame
+        ? [{ tabId: state.activeTab, frameId: state.captionFrame, message: { type: 'clear' } }]
+        : [];
+      return result({ ...state, frames, captionFrame }, { toTab });
+    }
+    case 'pageLoading':
+      if (event.tabId !== state.activeTab) return result(state);
+      return result({ ...state, frames: {}, captionFrame: null });
+    case 'frameGone': {
+      if (event.tabId !== state.activeTab || !(event.frameId in state.frames)) return result(state);
+      const frames = { ...state.frames };
+      delete frames[event.frameId];
+      return result({ ...state, frames, captionFrame: bestFrame(frames) });
+    }
     case 'message':
       return onEngineMessage(state, event.data);
     default:
@@ -97,7 +131,8 @@ function onEngineMessage(state, data) {
     const next = { ...state, socket: 'ready', attempt: 0, problem: null };
     return result(next, { send: state.activeTab === null ? [] : [startMessage(state.settings)] });
   }
-  const toTab = state.activeTab === null ? [] : [{ tabId: state.activeTab, message: data }];
+  const target = state.captionFrame === null ? {} : { frameId: state.captionFrame };
+  const toTab = state.activeTab === null ? [] : [{ tabId: state.activeTab, ...target, message: data }];
   if (data.type === 'status') {
     const engine = { state: data.state, source: data.source || '', message: data.message || '' };
     return result({ ...state, engine }, { toTab });

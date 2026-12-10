@@ -125,3 +125,60 @@ test('el estado del motor llega a la pestaña y se guarda', () => {
   assert.deepEqual(out.state.engine, { state: 'listening', source: 'system', message: '' });
   assert.deepEqual(out.toTab, [{ tabId: 7, message: status }]);
 });
+
+const READY = [{ type: 'enable', tabId: 7 }, { type: 'socketOpen' }, { type: 'message', data: { type: 'ready' } }];
+const CAPTION = { type: 'caption', id: 1, committed: 'hola', partial: '', final: false, language: 'es' };
+
+test('un frame nuevo de la pestaña activa recibe los ajustes (recarga, iframe tardío)', () => {
+  const out = run([...READY, { type: 'frameReady', tabId: 7, frameId: 4 }]);
+  assert.deepEqual(out.toTab, [{ tabId: 7, frameId: 4, message: { type: 'settings', settings: SETTINGS } }]);
+});
+
+test('un frame de otra pestaña no recibe nada', () => {
+  assert.deepEqual(run([...READY, { type: 'frameReady', tabId: 3, frameId: 0 }]).toTab, []);
+});
+
+test('los subtítulos van solo al frame con el mejor vídeo', () => {
+  const out = run([...READY, { type: 'frameScore', tabId: 7, frameId: 0, score: 1000 },
+    { type: 'frameScore', tabId: 7, frameId: 5, score: 9000 }, { type: 'message', data: CAPTION }]);
+  assert.deepEqual(out.toTab, [{ tabId: 7, frameId: 5, message: CAPTION }]);
+});
+
+test('cuando otro frame pasa a tener el mejor vídeo, el anterior se limpia', () => {
+  const out = run([...READY, { type: 'frameScore', tabId: 7, frameId: 0, score: 1000 },
+    { type: 'frameScore', tabId: 7, frameId: 5, score: 9000 }]);
+  assert.deepEqual(out.toTab, [{ tabId: 7, frameId: 0, message: { type: 'clear' } }]);
+});
+
+test('un frame que se queda sin vídeo deja de recibir', () => {
+  const out = run([...READY, { type: 'frameScore', tabId: 7, frameId: 0, score: 1000 },
+    { type: 'frameScore', tabId: 7, frameId: 5, score: 9000 }, { type: 'frameScore', tabId: 7, frameId: 5, score: 0 },
+    { type: 'message', data: CAPTION }]);
+  assert.deepEqual(out.toTab, [{ tabId: 7, frameId: 0, message: CAPTION }]);
+});
+
+test('al cambiar de pestaña se olvidan los frames', () => {
+  const out = run([...READY, { type: 'frameScore', tabId: 7, frameId: 5, score: 9000 },
+    { type: 'enable', tabId: 9 }, { type: 'message', data: CAPTION }]);
+  assert.deepEqual(out.toTab, [{ tabId: 9, message: CAPTION }]);
+});
+
+test('un frame que ya no existe se olvida', () => {
+  const out = run([...READY, { type: 'frameScore', tabId: 7, frameId: 5, score: 9000 },
+    { type: 'frameScore', tabId: 7, frameId: 8, score: 1000 }, { type: 'frameGone', tabId: 7, frameId: 5 },
+    { type: 'message', data: CAPTION }]);
+  assert.deepEqual(out.toTab, [{ tabId: 7, frameId: 8, message: CAPTION }]);
+});
+
+test('si se olvida el único frame, los subtítulos vuelven a ir a todos', () => {
+  const out = run([...READY, { type: 'frameScore', tabId: 7, frameId: 5, score: 9000 },
+    { type: 'frameGone', tabId: 7, frameId: 5 }, { type: 'message', data: CAPTION }]);
+  assert.deepEqual(out.toTab, [{ tabId: 7, message: CAPTION }]);
+});
+
+test('al recargar la pestaña activa se olvidan sus frames', () => {
+  const out = run([...READY, { type: 'frameScore', tabId: 7, frameId: 5, score: 9000 },
+    { type: 'pageLoading', tabId: 7 }, { type: 'message', data: CAPTION }]);
+  assert.deepEqual(out.toTab, [{ tabId: 7, message: CAPTION }]);
+  assert.equal(out.state.activeTab, 7);
+});

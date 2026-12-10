@@ -126,6 +126,12 @@ Si `start.ps1` dice que el puerto 47653 está ocupado, ya hay un motor abierto e
 engine\.venv\Scripts\python.exe -m pytest -c engine\pyproject.toml engine\tests
 ```
 
+Las pruebas que reproducen un tono por los altavoces van aparte:
+
+```powershell
+engine\.venv\Scripts\python.exe -m pytest -c engine\pyproject.toml engine\tests -m hardware
+```
+
 ```powershell
 cd extension; npm install; node --test; node tests\e2e.mjs
 ```
@@ -135,7 +141,7 @@ cd engine; .venv\Scripts\python.exe tests\latency.py
 ```
 
 `tests\e2e.mjs` abre Firefox con un perfil temporal y un motor falso, y guarda capturas en
-`extension\tests\output\`. Las pruebas `hardware` reproducen un tono a volumen bajo.
+`extension\tests\output\`.
 
 ## Licencias
 

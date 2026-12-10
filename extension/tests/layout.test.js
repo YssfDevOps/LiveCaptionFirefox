@@ -59,3 +59,11 @@ test('la caja nunca sale de la ventana', () => {
   const top = overlayBox({ left: 0, top: -400, width: 1280, height: 600 }, VIEWPORT, { ...SETTINGS, position: 'top' });
   assert.ok(top.top >= 0);
 });
+
+test('videoScore da 0 sin vídeo y prima el que se reproduce', () => {
+  const { videoScore } = context.LiveCaptionsLayout;
+  assert.equal(videoScore([]), 0);
+  const paused = videoScore([{ width: 1000, height: 500, paused: true, visible: true }]);
+  const playing = videoScore([{ width: 100, height: 50, paused: false, visible: true }]);
+  assert.ok(playing > paused && paused > 0);
+});
