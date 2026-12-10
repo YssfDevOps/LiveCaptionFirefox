@@ -1,0 +1,12 @@
+{
+  "name": "live-captions-extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "lint": "npx --yes web-ext@10.9.0 lint -s ."
+  },
+  "devDependencies": {
+    "puppeteer-core": "26.1.0"
+  }
+}
