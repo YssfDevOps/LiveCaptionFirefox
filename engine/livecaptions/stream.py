@@ -102,6 +102,9 @@ class CaptionStream:
             self._dropped = False
             idle = now - self._last_feed
         if dropped and self._shown:
+            # Lo ya confirmado no debe volver a transcribirse en la frase siguiente.
+            if self._committed:
+                self._discard_before(int(self._committed[-1].end * SAMPLE_RATE))
             return self._finish()
         if not len(audio):
             return None

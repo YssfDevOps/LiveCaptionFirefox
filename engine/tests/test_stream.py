@@ -179,3 +179,13 @@ def test_real_speech_even_at_low_volume(transcriber, speech, clock, gain):
     captions = CaptionStream(transcriber, PRESET, None, clock)
     out = play(captions, clock, np.concatenate([audio, silence(1)]))
     assert "towards the station" in " ".join(c.committed for c in out if c.final).lower()
+
+
+def test_busy_gpu_never_repeats_words(fake, clock):
+    fake.cost = 4.5
+    captions = CaptionStream(fake, PRESET, "en", clock)
+    out = play(captions, clock, np.concatenate([voice(0, 60), silence(1)]))
+    shown = " ".join(c.committed for c in out if c.final).split()
+    assert shown and len(shown) == len(set(shown))
+    numbers = [int(w[1:]) for w in shown]
+    assert numbers == sorted(numbers)
