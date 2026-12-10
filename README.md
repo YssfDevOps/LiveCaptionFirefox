@@ -84,12 +84,18 @@ Firefox normal solo acepta de forma permanente add-ons firmados por Mozilla. La 
 es gratuita y el add-on no se publica, pero exige una cuenta en addons.mozilla.org y subir allí su
 código (el del add-on, nunca audio ni subtítulos). Es decisión tuya. Si la tomas:
 
-```powershell
-cd extension
-npx web-ext sign --channel unlisted --api-key TU_CLAVE --api-secret TU_SECRETO
-```
+1. Crea la cuenta en https://addons.mozilla.org y genera tus claves en
+   https://addons.mozilla.org/developers/addon/api/key/ (JWT issuer y JWT secret).
+2. En PowerShell, desde la carpeta `extension`, escribe tú mismo las claves:
 
-Después instala el `.xpi` que aparece en `web-ext-artifacts\`.
+   ```powershell
+   npx web-ext@10.9.0 sign --channel unlisted --api-key "TU_JWT_ISSUER" --api-secret "TU_JWT_SECRET"
+   ```
+
+   `web-ext-config.mjs` deja fuera las pruebas y las dependencias de desarrollo.
+3. Arrastra a Firefox el `.xpi` que aparece en `extension\web-ext-artifacts\`.
+
+Para firmar una versión nueva hay que subir antes `version` en `manifest.json`.
 
 ## Comprobar la privacidad
 
