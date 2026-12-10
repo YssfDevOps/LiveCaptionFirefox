@@ -3,7 +3,7 @@ import logging
 import threading
 from collections.abc import Callable
 
-from .capture import firefox_root_pid, open_capture
+from .capture import open_capture
 from .config import PRESETS
 from .stream import CaptionStream
 from .transcriber import Transcriber
@@ -24,8 +24,8 @@ def _transcriber(model: str) -> Transcriber:
 
 
 class Session:
-    def __init__(self, client_port: int, settings: dict, emit: Callable[[dict], None]):
-        self._port, self._settings, self._emit = client_port, settings, emit
+    def __init__(self, firefox_pid: int | None, settings: dict, emit: Callable[[dict], None]):
+        self._firefox_pid, self._settings, self._emit = firefox_pid, settings, emit
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="session", daemon=True)
         self._thread.start()
@@ -48,7 +48,7 @@ class Session:
             if self._stop.is_set():
                 return
             try:
-                capture = open_capture(firefox_root_pid(self._port))
+                capture = open_capture(self._firefox_pid)
             except Exception:
                 log.exception("No se pudo abrir la captura")
                 emit({"type": "status", "state": "error",

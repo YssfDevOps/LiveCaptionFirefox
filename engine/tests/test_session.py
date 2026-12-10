@@ -47,7 +47,6 @@ class FakeStream:
 def run(monkeypatch, capture, loads=None):
     messages, got_caption = [], threading.Event()
     monkeypatch.setattr(session, "open_capture", lambda pid: capture)
-    monkeypatch.setattr(session, "firefox_root_pid", lambda port: 42)
     monkeypatch.setattr(session, "CaptionStream", FakeStream)
     monkeypatch.setattr(session, "Transcriber", lambda model: (loads if loads is not None else []).append(model))
 

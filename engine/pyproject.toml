@@ -10,14 +10,13 @@ dependencies = [
     "nvidia-cudnn-cu12==9.29.0.40",
     "proc-tap==1.1.1",
     "PyAudioWPatch==0.2.12.9",
-    "websockets==17.4",
     "psutil==7.2.2",
     "numpy==2.5.5",
     "scipy==1.18.1",
 ]
 
 [dependency-groups]
-dev = ["pytest==9.2.0", "pytest-asyncio==1.5.0"]
+dev = ["pytest==9.2.0"]
 
 [tool.uv]
 package = false
@@ -28,6 +27,4 @@ testpaths = ["tests"]
 pythonpath = ["."]
 # Las pruebas "hardware" suenan por los altavoces: solo con -m hardware.
 addopts = "-m 'not hardware'"
-asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
 markers = ["hardware: usa los dispositivos de audio reales de este PC"]

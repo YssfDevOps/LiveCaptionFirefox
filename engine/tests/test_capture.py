@@ -20,27 +20,21 @@ class FakeProcess:
         return self._parent
 
 
-def connect(monkeypatch, process):
-    conn = SimpleNamespace(laddr=SimpleNamespace(ip="127.0.0.1", port=50001), pid=process.pid)
-    monkeypatch.setattr(capture.psutil, "net_connections", lambda kind: [conn])
+def ancestors(monkeypatch, process):
     monkeypatch.setattr(capture.psutil, "Process", lambda pid: process)
 
 
-def test_root_pid_climbs_to_top_firefox(monkeypatch):
+def test_firefox_pid_climbs_to_the_top_firefox(monkeypatch):
     explorer = FakeProcess(1, "explorer.exe")
     root = FakeProcess(2, "firefox.exe", explorer)
-    connect(monkeypatch, FakeProcess(3, "firefox.exe", root))
-    assert capture.firefox_root_pid(50001) == 2
+    shell = FakeProcess(3, "cmd.exe", root)
+    ancestors(monkeypatch, FakeProcess(4, "python.exe", FakeProcess(5, "python.exe", shell)))
+    assert capture.firefox_ancestor_pid(4) == 2
 
 
-def test_root_pid_none_for_other_process(monkeypatch):
-    connect(monkeypatch, FakeProcess(9, "python.exe"))
-    assert capture.firefox_root_pid(50001) is None
-
-
-def test_root_pid_none_when_connection_is_gone(monkeypatch):
-    connect(monkeypatch, FakeProcess(2, "firefox.exe"))
-    assert capture.firefox_root_pid(50002) is None
+def test_firefox_pid_none_when_not_started_by_firefox(monkeypatch):
+    ancestors(monkeypatch, FakeProcess(4, "python.exe", FakeProcess(3, "powershell.exe")))
+    assert capture.firefox_ancestor_pid(4) is None
 
 
 class FakeSource:

@@ -15,15 +15,13 @@ _MAX_PENDING = SAMPLE_RATE * 30
 _POLL_S = 0.01
 
 
-def firefox_root_pid(client_port: int) -> int | None:
-    """PID raíz del Firefox dueño de la conexión local que sale de client_port."""
+def firefox_ancestor_pid(pid: int) -> int | None:
+    """PID raíz del Firefox que arrancó este proceso (Firefox lanza el motor vía cmd.exe)."""
     try:
-        pid = next((c.pid for c in psutil.net_connections("tcp4")
-                    if c.laddr and c.laddr.port == client_port and c.pid), None)
-        if pid is None:
-            return None
         process = psutil.Process(pid)
-        if process.name().lower() != _FIREFOX:
+        while process is not None and process.name().lower() != _FIREFOX:
+            process = process.parent()
+        if process is None:
             return None
         while (parent := process.parent()) and parent.name().lower() == _FIREFOX:
             process = parent
