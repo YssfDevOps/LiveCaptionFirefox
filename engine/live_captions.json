@@ -1,0 +1,7 @@
+{
+  "name": "live_captions",
+  "description": "Motor local de subtítulos en tiempo real",
+  "path": "native-host.cmd",
+  "type": "stdio",
+  "allowed_extensions": ["live-captions@local"]
+}
