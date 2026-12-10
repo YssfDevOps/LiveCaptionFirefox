@@ -189,3 +189,23 @@ def test_busy_gpu_never_repeats_words(fake, clock):
     assert shown and len(shown) == len(set(shown))
     numbers = [int(w[1:]) for w in shown]
     assert numbers == sorted(numbers)
+
+
+def music(seconds, seed=0):
+    """Acordes con notas armónicas y ataque de piano: lo que más confunde al detector de voz."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(int(0.5 * RATE)) / RATE
+    notes = []
+    for _ in range(int(seconds / 0.5)):
+        chord = rng.choice([220, 247, 262, 294, 330, 349, 392, 440, 494, 523], 3, replace=False)
+        tone = sum(np.sin(2 * np.pi * f * k * t) / k for f in chord for k in (1, 2, 3))
+        notes.append(tone * np.exp(-3 * t))
+    audio = np.concatenate(notes)
+    return (0.3 * audio / np.abs(audio).max()).astype(np.float32)
+
+
+@pytest.mark.parametrize("gain", [1.0, 0.02])
+def test_music_emits_nothing(transcriber, clock, gain):
+    captions = CaptionStream(transcriber, PRESET, None, clock)
+    out = play(captions, clock, np.concatenate([music(20) * gain, silence(1)]))
+    assert [c.committed for c in out if c.committed] == []
