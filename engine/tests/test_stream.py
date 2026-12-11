@@ -209,3 +209,19 @@ def test_music_emits_nothing(transcriber, clock, gain):
     captions = CaptionStream(transcriber, PRESET, None, clock)
     out = play(captions, clock, np.concatenate([music(20) * gain, silence(1)]))
     assert [c.committed for c in out if c.committed] == []
+
+
+def test_caption_ends_at_a_sentence_end(fake, clock):
+    # En un discurso largo, una frase terminada en punto se cierra enseguida aunque la voz siga.
+    real = fake.transcribe
+
+    def punctuated(*args):
+        words, language = real(*args)
+        return [Word(w.start, w.end, w.text + "." if w.text in (" w1", " w12") else w.text) for w in words], language
+
+    fake.transcribe = punctuated
+    captions = CaptionStream(fake, PRESET, "en", clock)
+    out = play(captions, clock, np.concatenate([voice(0, 8), silence(1)]))
+    finals = [c for c in out if c.final]
+    assert finals[0].committed.endswith("w12.")  # w1. era una frase demasiado corta
+    assert " ".join(c.committed for c in finals).replace(".", "").split() == [f"w{i}" for i in range(20)]

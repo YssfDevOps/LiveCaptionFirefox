@@ -28,3 +28,12 @@ después de que acabe la frase.
 - Retraso del propio audio: WASAPI y Firefox añaden unas decenas de milisegundos que aquí no están.
 - GPU compartida: con un juego abierto cada pasada tarda más. Si la GPU no da abasto, el motor
   descarta audio antiguo para no acumular retraso.
+
+## 2026-12-11: cierre por fin de frase
+
+En un discurso largo (4 s o más sin pausa), el subtítulo se cierra en cuanto se confirma una
+palabra que acaba en `.`, `?` o `!`, sin esperar a la pausa. Así el texto cambia antes y cada
+pasada retranscribe menos audio. En frases cortas no se corta: allí la pausa ya las cierra, y
+cortar antes hacía que Whisper inventara una palabra («gracias») en el silencio siguiente.
+Con esta prueba de voz sintética (frases cortas) las cifras quedan dentro del ruido entre
+ejecuciones; el ajuste Rápido varía entre 0 % y 2 % de errores con o sin el cambio.

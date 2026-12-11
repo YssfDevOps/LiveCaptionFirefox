@@ -17,6 +17,8 @@ LANGUAGE_LOCK_S = 2.0
 _MARGIN = int(0.2 * SAMPLE_RATE)
 _ONSET = int(0.5 * SAMPLE_RATE)
 _PROMPT_CHARS = 200
+_SENTENCE_END = (".", "?", "!", "。", "？", "！", "…")
+SENTENCE_MIN_S = 4.0  # una frase corta ya la cierra la pausa que la sigue
 
 _VAD = VadOptions(min_speech_duration_ms=250, speech_pad_ms=0,
                   min_silence_duration_ms=int(END_SILENCE_S * 1000))
@@ -131,6 +133,11 @@ class CaptionStream:
             self._committed += self._agreement.flush()
             self._discard_before(base + end)
             return self._finish()
+        if len(utterance) >= SENTENCE_MIN_S * SAMPLE_RATE and self._sentence_ended():
+            # Una frase completa se cierra ya: el subtítulo cambia antes y el audio que se
+            # vuelve a transcribir en cada paso es más corto, así que todo va más rápido.
+            self._discard_before(int(self._committed[-1].end * SAMPLE_RATE))
+            return self._finish()
         if len(utterance) >= SPLIT_S * SAMPLE_RATE:
             if not self._committed:
                 self._committed += self._agreement.flush()
@@ -141,6 +148,9 @@ class CaptionStream:
             return None
         self._shown = True
         return Caption(self._id, _join(self._committed), _join(partial), False, self._used_language)
+
+    def _sentence_ended(self) -> bool:
+        return bool(self._committed) and self._committed[-1].text.rstrip().endswith(_SENTENCE_END)
 
     def _transcribe(self, audio: np.ndarray, position: int,
                     speech_s: float) -> tuple[list[Word], list[Word]]:
