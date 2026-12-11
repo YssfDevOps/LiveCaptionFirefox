@@ -95,7 +95,7 @@ def test_new_start_replaces_the_session():
 @pytest.mark.parametrize("change", [{"preset": "x"}, {"language": "fr"}, {"model": "tiny"}])
 def test_invalid_start_reports_error_and_keeps_running(change):
     out = run(frames({**START, **change}, START))
-    assert out[1]["state"] == "error" and out[1]["message"]
+    assert out[1]["state"] == "error" and out[1]["message"] and out[1]["code"] == "settings"
     assert len(FakeSession.instances) == 1
 
 

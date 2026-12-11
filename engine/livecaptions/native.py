@@ -82,7 +82,7 @@ def serve(make_session: Callable, stdin: BinaryIO, stdout: BinaryIO,
             if kind == "start":
                 settings = _settings(message)
                 if isinstance(settings, str):
-                    emit({"type": "status", "state": "error", "message": settings})
+                    emit({"type": "status", "state": "error", "code": "settings", "message": settings})
                 else:
                     session = make_session(firefox_pid, settings, emit)
             elif kind == "stop":

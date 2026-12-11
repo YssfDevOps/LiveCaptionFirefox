@@ -1,155 +1,209 @@
-# LiveCaptionFirefox
+<p align="center">
+  <img src="extension/icons/icon.svg" width="96" alt="">
+</p>
 
-Subtítulos en tiempo real para cualquier vídeo de Firefox, generados en tu PC con la tarjeta
-gráfica. El audio solo existe en la memoria del motor: no se guarda en disco ni sale del ordenador.
+<h1 align="center">Live Captions for Firefox</h1>
 
-Tiene dos piezas:
+<p align="center">
+  Real-time subtitles for any video in Firefox, generated on your own GPU.<br>
+  <b>No cloud. No account. The audio never leaves your PC.</b>
+</p>
 
-- **El motor** (`engine/`): escucha el audio de Firefox, lo transcribe con Whisper en la GPU y
-  ofrece el texto en `127.0.0.1:47653`.
-- **El add-on** (`extension/`): se conecta al motor y dibuja los subtítulos sobre el vídeo,
-  también a pantalla completa.
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white" alt="Windows 11">
+  <img src="https://img.shields.io/badge/Firefox-142%2B-FF7139?logo=firefoxbrowser&logoColor=white" alt="Firefox 142+">
+  <img src="https://img.shields.io/badge/GPU-NVIDIA-76B900?logo=nvidia&logoColor=white" alt="NVIDIA GPU">
+  <img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0">
+</p>
 
-Diseño: [03-live-captions-firefox.md](03-live-captions-firefox.md). Retraso medido:
-[docs/latencia.md](docs/latencia.md).
+<p align="center">
+  <img src="docs/img/fullscreen.png" width="560" alt="Captions over a fullscreen video">
+  &nbsp;
+  <img src="docs/img/popup.png" width="200" alt="The toolbar popup">
+</p>
 
-## Requisitos
+---
 
-- Windows 11 y una tarjeta NVIDIA reciente (probado con una RTX 5070 Ti).
-- Firefox 142 o posterior.
-- [uv](https://docs.astral.sh/uv/): `winget install astral-sh.uv`.
-- Unos 3 GB libres (6 GB con el modelo completo).
+## Why
 
-## Instalación
+Streaming sites, lectures, old films, a stream in a language you're learning: plenty of video has
+no subtitles. Live Captions listens to what Firefox is playing, transcribes it with
+[Whisper](https://github.com/openai/whisper) on your graphics card and draws the text over the
+video, fullscreen included.
 
-En PowerShell, desde la carpeta del proyecto:
+- ⚡ **Fast:** the first words show up in under a second; confirmed text in about one.
+- 🔒 **Private:** audio stays in memory. Nothing is written to disk, nothing goes online.
+- 🪶 **Light:** the add-on only touches the tab you switch it on in. Off, it costs nothing. The
+  engine starts when you need it and closes 5 minutes after you stop, freeing the GPU.
+- 🌍 **99 languages,** detected automatically or picked by hand. It transcribes; it doesn't translate.
+- 🕶️ **Works in private windows** once you allow it (see below).
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+## How it works
+
+```
+ Firefox tab ──audio──▶ engine (your PC, GPU) ──text──▶ add-on ──▶ captions over the video
 ```
 
-Descarga un Python propio para el motor, las librerías con versión y hash fijados en
-`engine/uv.lock` y el modelo `large-v3-turbo`, cuyo SHA-256 está en `third-party.json`. Es lo
-único del proyecto que usa internet. Para el modelo completo, más lento pero mejor en coreano,
-añade `-LargeV3`.
+There are two parts:
 
-Opcional, como administrador, para que el motor no pueda conectarse a internet aunque quisiera:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\firewall.ps1
-```
-
-`scripts\firewall.ps1 -Remove` quita la regla.
-
-## Uso diario
-
-1. Arranca el motor y deja la ventana abierta:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\start.ps1
-   ```
-
-2. Carga el add-on en Firefox. Abre `about:debugging#/runtime/this-firefox`, pulsa
-   **Cargar complemento temporal** y elige `extension\manifest.json`. Firefox lo olvida al
-   cerrarse, así que hay que repetir este paso en cada sesión (ver más abajo cómo evitarlo).
-3. Solo la primera vez, empareja el add-on con el motor:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File scripts\start.ps1 -CopyToken
-   ```
-
-   Esto copia el token al portapapeles. Pégalo en **Emparejar con el motor**, dentro del popup
-   del add-on.
-4. En la pestaña del vídeo, abre el popup y activa **Subtítulos en esta pestaña**, o pulsa
-   `Alt+Mayús+C`.
-
-La primera vez que arranca el motor puede tardar varios minutos: Smart App Control revisa cada
-librería nueva. Las siguientes veces tarda unos segundos.
-
-## Ajustes del popup
-
-- **Idioma del vídeo:** con Detectar, el idioma se reconoce a los 2 s de voz. Fijarlo evita
-  errores en frases cortas. No traduce: el texto sale en el idioma original.
-- **Retraso o precisión:** Rápido muestra antes el texto; Preciso se equivoca menos. Equilibrado
-  es el punto medio.
-- **Tamaño del texto** y **Posición:** se aplican al momento.
-- **Modelo:** Turbo es el recomendado. Completo necesita `setup.ps1 -LargeV3`.
-
-El popup indica si se escucha solo Firefox o todo el sistema. Si Windows no permite capturar solo
-Firefox, se usa todo el sistema y los sonidos de otros programas también se transcriben.
-
-## Instalación permanente (opcional)
-
-Firefox normal solo acepta de forma permanente add-ons firmados por Mozilla. La firma "unlisted"
-es gratuita y el add-on no se publica, pero exige una cuenta en addons.mozilla.org y subir allí su
-código (el del add-on, nunca audio ni subtítulos). Es decisión tuya. Si la tomas:
-
-1. Crea la cuenta en https://addons.mozilla.org y genera tus claves en
-   https://addons.mozilla.org/developers/addon/api/key/ (JWT issuer y JWT secret).
-2. En PowerShell, desde la carpeta `extension`, escribe tú mismo las claves:
-
-   ```powershell
-   npx web-ext@10.9.0 sign --channel unlisted --api-key "TU_JWT_ISSUER" --api-secret "TU_JWT_SECRET"
-   ```
-
-   `web-ext-config.mjs` deja fuera las pruebas y las dependencias de desarrollo.
-3. Arrastra a Firefox el `.xpi` que aparece en `extension\web-ext-artifacts\`.
-
-Para firmar una versión nueva hay que subir antes `version` en `manifest.json`.
-
-## Comprobar la privacidad
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\check-privacy.ps1
-```
-
-Cierra antes el motor si lo tienes abierto. El script lo arranca, reproduce voz por los altavoces
-y vigila sus conexiones y los archivos que crea. Falla si el motor se conecta a algo que no sea
-`127.0.0.1` o si deja algún archivo. Con `-ExpectFirewall` comprueba además que la regla del
-firewall bloquea su salida.
-
-## Problemas frecuentes
-
-| El popup dice | Qué hacer |
+| Part | What it does |
 |---|---|
-| El motor no está abierto | Ejecuta `scripts\start.ps1` y deja la ventana abierta. El add-on se reconecta solo. |
-| Falta emparejar con el motor | Repite el paso 3 de Uso diario. |
-| Falta el modelo… | Ejecuta `scripts\setup.ps1` (con `-LargeV3` si elegiste el modelo completo). |
-| Escuchando todo el sistema | Windows no deja capturar solo Firefox. Funciona igual, pero sin aislar el audio. |
-| No aparece nada con el vídeo en marcha | Comprueba que el vídeo no está silenciado: el motor transcribe lo que suena. |
+| **Engine** (`engine/`) | Captures Firefox's audio (only Firefox's, when Windows allows it), runs Whisper `large-v3-turbo` on the GPU. Firefox starts it on demand through [native messaging](https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/Native_messaging): no network port, no token, and only this add-on can talk to it. |
+| **Add-on** (`extension/`) | The button, the settings and the overlay on top of the video. |
 
-Si `start.ps1` dice que el puerto 47653 está ocupado, ya hay un motor abierto en otra ventana.
+## Requirements
 
-## Desinstalar
+- Windows 10 or 11, 64-bit.
+- An NVIDIA graphics card with a recent driver (tested on an RTX 5070 Ti). About 2 GB of VRAM
+  while captions are on.
+- Firefox 142 or newer.
+- About 3 GB of disk space (6 GB with the optional full model).
 
-1. Quita el add-on en `about:addons`.
-2. Si creaste la regla del firewall, ejecuta como administrador `scripts\firewall.ps1 -Remove`.
-3. Borra la carpeta del proyecto y `%LOCALAPPDATA%\LiveCaptions`, donde está el token.
+## Install
 
-## Desarrollo
+### 1. Install the engine (once)
+
+1. Download this repository: **Code → Download ZIP**, then unzip it somewhere permanent, for
+   example `Documents\LiveCaptions`. Don't move the folder afterwards (if you do, run the
+   installer again).
+2. Double-click **`Install.cmd`**.
+
+That's it. The installer:
+
+- installs [uv](https://docs.astral.sh/uv/) with `winget` if you don't have it (it asks first);
+- downloads a private copy of Python, the pinned libraries and the Whisper model, checking every
+  file against the SHA-256 in [`third-party.json`](third-party.json);
+- tells Firefox where the engine is (one registry key under `HKEY_CURRENT_USER`; no admin needed);
+- loads the model once, so Windows' security scan happens now and not on your first video.
+
+The first run takes a few minutes and downloads about 3 GB. This is the only time the project
+uses the internet.
+
+### 2. Install the add-on
+
+Download the signed **`.xpi`** from the
+[latest release](https://github.com/YssfDevOps/LiveCaptionFirefox/releases/latest) and drag it onto
+a Firefox window. Firefox keeps it installed for good and updates nothing behind your back.
+
+> Building it yourself? See [Signing your own copy](#signing-your-own-copy).
+
+### 3. Use it
+
+Open a video, click the captions button in the toolbar and switch on **Captions in this tab**, or
+press **Alt+Shift+C**. The first time takes a few seconds while the model loads.
+
+<details>
+<summary><b>Private windows</b></summary>
+
+Firefox doesn't run add-ons in private windows unless you say so. Open `about:addons`, click
+**Live Captions**, and set **Run in Private Windows** to **Allow**. Captions in a private window
+behave exactly the same: nothing is stored either way.
+</details>
+
+## Settings
+
+All of them are in the toolbar popup and apply at once.
+
+| Setting | What it does |
+|---|---|
+| **Language** | *Detect* recognises the language after ~2 s of speech. Picking it avoids mistakes in short lines. |
+| **Speed vs. accuracy** | *Fast* shows text sooner, *Accurate* makes fewer mistakes. *Balanced* is the default. |
+| **Text size / Position** | The line in the popup previews the size as you drag. |
+| **Model** | *Turbo* is recommended. *Full* (`large-v3`) is slower but better for some languages, e.g. Korean; install it with `scripts\setup.ps1 -LargeV3`. |
+
+The popup also tells you whether the engine hears **only Firefox** or **the whole system**. When
+Windows doesn't allow capturing Firefox alone, other programs' sounds get transcribed too.
+
+### Measured delay
+
+On an RTX 5070 Ti with the Turbo model ([details](docs/latencia.md)):
+
+| Preset | First text | Text confirmed (median) |
+|---|---|---|
+| Fast | ~0.6–0.7 s | ~0.4–0.6 s after each word |
+| Balanced | ~0.8–0.9 s | ~0.7–0.9 s |
+| Accurate | ~1.1–1.2 s | ~1.5 s |
+
+## Privacy and security
+
+- **Audio** exists only in the engine's memory, for a few seconds. It's never written to disk or
+  sent anywhere. The captions aren't either.
+- **No network:** the engine opens no sockets at all; it talks to Firefox through a pipe.
+  Firefox only lets *this* add-on start it.
+- **The add-on** requests access to all sites only so it can draw on whatever video you choose. It
+  injects nothing into a page until you switch captions on in that tab, and it collects no data.
+  Caption text is always inserted as plain text, so a malicious page can't use it to run code.
+- **Check it yourself:** `scripts\check-privacy.ps1` starts the engine, plays a synthetic voice
+  through your speakers (it will be audible) and fails if the engine opens any network connection
+  or leaves a file behind.
+- **Optional firewall rule** (as administrator): `scripts\firewall.ps1` blocks the engine's
+  outbound traffic; `-Remove` deletes the rule.
+
+## Troubleshooting
+
+| The popup says | Do this |
+|---|---|
+| **Engine not installed** | Run `Install.cmd`. If you moved the folder, run it again. |
+| **Restarting the engine** | It crashed and is being restarted. If it keeps happening, run `Install.cmd` again. |
+| **Model missing** | Run `Install.cmd` (or `scripts\setup.ps1 -LargeV3` if you picked the Full model). |
+| **Audio lost** | Turn captions off and on again. |
+| **This page doesn't allow captions** | Firefox blocks add-ons on its own pages (`about:`, the add-ons store, PDF viewer). |
+| **Listening to the whole system** | Windows won't isolate Firefox's audio. It works, just not isolated. |
+| Nothing appears while the video plays | Make sure the video isn't muted: the engine transcribes what you can hear. |
+
+## Uninstall
+
+1. Remove the add-on in `about:addons`.
+2. Double-click **`Uninstall.cmd`**: it removes the Firefox registration, the private Python, the
+   libraries and the models.
+3. Delete the folder.
+
+## Signing your own copy
+
+Release Firefox only installs add-ons signed by Mozilla. *Unlisted* signing is free, automatic
+(usually a few minutes), and doesn't publish anything on addons.mozilla.org: you just get back a
+signed `.xpi` to share as you like. Mozilla receives the add-on's source code, never audio or
+captions.
+
+1. Sign in at [addons.mozilla.org](https://addons.mozilla.org) (a free Mozilla account) and open
+   **[Manage API Keys](https://addons.mozilla.org/developers/addon/api/key/)**. Accept the
+   developer agreement and click **Generate new credentials**. Keep the *JWT issuer* and
+   *JWT secret* to yourself; they work like a password.
+2. If you changed anything, raise `version` in [`extension/manifest.json`](extension/manifest.json)
+   (Mozilla never signs the same version twice). If you're signing a fork, also change the add-on
+   `id` there and in `engine/live_captions.json` (`allowed_extensions`).
+3. In PowerShell, from the `extension` folder, type your own keys:
+
+   ```powershell
+   npx web-ext@10.9.0 sign --channel unlisted --api-key "YOUR_JWT_ISSUER" --api-secret "YOUR_JWT_SECRET"
+   ```
+
+   The signed file lands in `extension\web-ext-artifacts\`. Tests and development files are left
+   out by [`web-ext-config.mjs`](extension/web-ext-config.mjs).
+4. Drag the `.xpi` onto Firefox. To share it, attach it to a
+   [GitHub release](https://docs.github.com/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
+
+## Development
 
 ```powershell
+# engine tests (silent)
 engine\.venv\Scripts\python.exe -m pytest -c engine\pyproject.toml engine\tests
-```
-
-Las pruebas que reproducen un tono por los altavoces van aparte:
-
-```powershell
+# tests that play a tone through the speakers
 engine\.venv\Scripts\python.exe -m pytest -c engine\pyproject.toml engine\tests -m hardware
-```
-
-```powershell
+# add-on: unit tests, then Firefox end to end with a fake engine (screenshots in tests\output\)
 cd extension; npm install; node --test; node tests\e2e.mjs
+# end to end with the real engine started by Firefox (silent)
+node tests\e2e.mjs --real
+# latency with synthetic speech generated in memory (silent)
+cd ..\engine; .venv\Scripts\python.exe tests\latency.py
 ```
 
-```powershell
-cd engine; .venv\Scripts\python.exe tests\latency.py
-```
+To try the add-on without signing: `about:debugging#/runtime/this-firefox` → **Load Temporary
+Add-on…** → `extension\manifest.json` (Firefox forgets it on restart).
 
-`tests\e2e.mjs` abre Firefox con un perfil temporal y un motor falso, y guarda capturas en
-`extension\tests\output\`.
+Original design notes (Spanish): [03-live-captions-firefox.md](03-live-captions-firefox.md).
 
-## Licencias
+## License
 
-Código del proyecto: ver [LICENSE](LICENSE). Modelos Whisper: MIT. Librerías CUDA de NVIDIA:
-licencia propietaria de NVIDIA; se descargan de PyPI en tu equipo y no se redistribuyen.
+Project code: [Apache-2.0](LICENSE). Whisper models: MIT. NVIDIA CUDA libraries: NVIDIA's
+proprietary license; they're downloaded from PyPI onto your machine and never redistributed.

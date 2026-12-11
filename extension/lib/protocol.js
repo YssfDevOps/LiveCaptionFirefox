@@ -146,7 +146,7 @@ function onEngineMessage(state, data) {
   const target = state.captionFrame === null ? {} : { frameId: state.captionFrame };
   const toTab = state.activeTab === null ? [] : [{ tabId: state.activeTab, ...target, message: data }];
   if (data.type === 'status') {
-    const engine = { state: data.state, source: data.source || '', message: data.message || '' };
+    const engine = { state: data.state, source: data.source || '', message: data.message || '', code: data.code || '' };
     return r({ ...state, engine }, { toTab });
   }
   if (data.type === 'caption') return r(state, { toTab });

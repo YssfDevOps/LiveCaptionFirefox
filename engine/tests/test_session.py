@@ -71,10 +71,12 @@ def test_reports_progress_then_captions(monkeypatch):
     assert capture.closed
 
 
-def test_capture_failure_is_reported_in_spanish(monkeypatch):
+def test_capture_failure_is_reported_with_a_code(monkeypatch):
+    # El add-on traduce el código; el mensaje queda para quien lea el registro.
     s, messages = run(monkeypatch, FakeCapture(fail=True))
     s.close()
     assert messages[-1]["state"] == "error"
+    assert messages[-1]["code"] == "audio_lost"
     assert "audio" in messages[-1]["message"]
 
 

@@ -1,34 +1,60 @@
 {
   "manifest_version": 2,
-  "name": "Subtítulos locales",
+  "name": "__MSG_extName__",
   "version": "0.2.0",
-  "description": "Subtítulos en tiempo real para cualquier vídeo, generados en tu PC. El audio no sale del ordenador.",
+  "description": "__MSG_extDescription__",
   "homepage_url": "https://github.com/YssfDevOps/LiveCaptionFirefox",
   "browser_specific_settings": {
     "gecko": {
       "id": "live-captions@local",
       "strict_min_version": "142.0",
-      "data_collection_permissions": { "required": ["none"] }
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
     }
   },
   "incognito": "spanning",
-  "permissions": ["storage", "nativeMessaging", "webNavigation", "<all_urls>"],
-  "background": { "page": "background.html", "persistent": true },
+  "permissions": [
+    "storage",
+    "nativeMessaging",
+    "webNavigation",
+    "<all_urls>"
+  ],
+  "background": {
+    "page": "background.html",
+    "persistent": true
+  },
   "browser_action": {
-    "default_title": "Subtítulos locales (Alt+Mayús+C)",
+    "default_title": "__MSG_actionTitle__",
     "default_popup": "popup/popup.html",
     "default_icon": "icons/off-dark.svg",
     "theme_icons": [
-      { "light": "icons/off-light.svg", "dark": "icons/off-dark.svg", "size": 16 },
-      { "light": "icons/off-light.svg", "dark": "icons/off-dark.svg", "size": 32 }
+      {
+        "light": "icons/off-light.svg",
+        "dark": "icons/off-dark.svg",
+        "size": 16
+      },
+      {
+        "light": "icons/off-light.svg",
+        "dark": "icons/off-dark.svg",
+        "size": 32
+      }
     ]
   },
   "commands": {
     "toggle-captions": {
-      "suggested_key": { "default": "Alt+Shift+C" },
-      "description": "Activar o desactivar los subtítulos en la pestaña"
+      "suggested_key": {
+        "default": "Alt+Shift+C"
+      },
+      "description": "__MSG_commandToggle__"
     }
   },
-  "icons": { "48": "icons/icon.svg", "96": "icons/icon.svg" },
-  "content_security_policy": "default-src 'self'; object-src 'none'"
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "content_security_policy": "default-src 'self'; object-src 'none'",
+  "default_locale": "en"
 }

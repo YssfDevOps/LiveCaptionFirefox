@@ -302,14 +302,19 @@ try {
       await preview.evaluateOnNewDocument(() => {
         const s = { activeTab: 1, problem: null, connection: 'ready',
           engine: { state: 'listening', source: 'firefox', message: '' } };
+        const request = new XMLHttpRequest();
+        request.open('GET', '/ext/_locales/en/messages.json', false);
+        request.send();
+        const messages = Object.fromEntries(Object.entries(JSON.parse(request.responseText)).map(([k, v]) => [k, v.message]));
         window.browser = {
+          i18n: { getMessage: (key) => messages[key] || key, getUILanguage: () => 'en' },
           tabs: { query: async () => [{ id: 1 }], create() {} },
           storage: { local: { get: async () => ({}), set: async () => {} } },
           runtime: { sendMessage: async () => s, onMessage: { addListener() {} } },
         };
       });
       await preview.goto(`${site}/ext/popup/popup.html`);
-      await preview.waitForFunction(() => document.getElementById('status').textContent === 'Escuchando Firefox');
+      await preview.waitForFunction(() => document.getElementById('status').textContent === 'Listening to Firefox');
       await (await preview.$('body')).screenshot({ path: join(output, '6-popup.png') });
       await preview.close();
     });

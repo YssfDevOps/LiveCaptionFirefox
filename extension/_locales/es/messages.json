@@ -1,0 +1,128 @@
+{
+  "extName": {
+    "message": "Subtítulos en directo"
+  },
+  "extDescription": {
+    "message": "Subtítulos en tiempo real para cualquier vídeo, generados en tu PC. El audio no sale del ordenador."
+  },
+  "actionTitle": {
+    "message": "Subtítulos en directo (Alt+Mayús+C)"
+  },
+  "commandToggle": {
+    "message": "Activar o desactivar los subtítulos en la pestaña"
+  },
+  "statusChecking": {
+    "message": "Comprobando el motor"
+  },
+  "statusInstall": {
+    "message": "Falta instalar el motor"
+  },
+  "detailInstall": {
+    "message": "ejecuta Install.cmd"
+  },
+  "statusPage": {
+    "message": "Esta página no admite subtítulos"
+  },
+  "statusOff": {
+    "message": "Subtítulos apagados"
+  },
+  "statusOtherTab": {
+    "message": "Activos en otra pestaña"
+  },
+  "statusRestarting": {
+    "message": "Reiniciando el motor"
+  },
+  "statusEngineError": {
+    "message": "Error en el motor"
+  },
+  "statusFirefox": {
+    "message": "Escuchando Firefox"
+  },
+  "statusSystem": {
+    "message": "Escuchando todo el sistema"
+  },
+  "detailSystem": {
+    "message": "también otros programas"
+  },
+  "statusLoading": {
+    "message": "Cargando el modelo"
+  },
+  "detailLoading": {
+    "message": "unos segundos"
+  },
+  "statusStarting": {
+    "message": "Arrancando el motor"
+  },
+  "enable": {
+    "message": "Subtítulos en esta pestaña"
+  },
+  "language": {
+    "message": "Idioma del vídeo"
+  },
+  "langAuto": {
+    "message": "Detectar"
+  },
+  "langEn": {
+    "message": "Inglés"
+  },
+  "langEs": {
+    "message": "Español"
+  },
+  "langKo": {
+    "message": "Coreano"
+  },
+  "preset": {
+    "message": "Retraso o precisión"
+  },
+  "presetFast": {
+    "message": "Rápido"
+  },
+  "presetBalanced": {
+    "message": "Equilibrado"
+  },
+  "presetAccurate": {
+    "message": "Preciso"
+  },
+  "fontScale": {
+    "message": "Tamaño del texto"
+  },
+  "position": {
+    "message": "Posición"
+  },
+  "positionBottom": {
+    "message": "Abajo"
+  },
+  "positionTop": {
+    "message": "Arriba"
+  },
+  "model": {
+    "message": "Modelo"
+  },
+  "modelTurbo": {
+    "message": "Turbo (recomendado)"
+  },
+  "modelFull": {
+    "message": "Completo: más lento, mejor en coreano"
+  },
+  "help": {
+    "message": "Cómo instalar el motor"
+  },
+  "shortcut": {
+    "message": "Atajo: Alt+Mayús+C"
+  },
+  "error_model_missing": {
+    "message": "Falta el modelo: ejecuta Install.cmd"
+  },
+  "error_gpu": {
+    "message": "No se pudo cargar el modelo en la GPU"
+  },
+  "error_capture": {
+    "message": "No se puede capturar el audio del PC"
+  },
+  "error_audio_lost": {
+    "message": "Se perdió el audio: apaga y vuelve a encender"
+  },
+  "error_settings": {
+    "message": "Ajustes no válidos"
+  }
+}

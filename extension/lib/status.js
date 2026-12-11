@@ -1,24 +1,30 @@
-// Texto del popup para cada estado: dice qué pasa y qué hacer.
+// Qué muestra el popup en cada estado: claves de _locales (text, detail), salvo los errores del
+// motor, que llegan ya escritos (literal).
+const ERROR_CODES = ['model_missing', 'gpu', 'capture', 'audio_lost', 'settings'];
+
 export function describe(state, tabId) {
   if (state.problem === 'install') {
-    return { text: 'Falta instalar el motor', detail: 'ejecuta Instalar.cmd', problem: true, help: true };
+    return { text: 'statusInstall', detail: 'detailInstall', problem: true, help: true };
   }
   if (state.problem === 'page' && state.activeTab === null) {
-    return { text: 'Esta página no admite subtítulos', detail: '', problem: true };
+    return { text: 'statusPage', detail: '', problem: true };
   }
   if (state.activeTab !== tabId) {
-    return state.activeTab === null
-      ? { text: 'Subtítulos apagados', detail: '', problem: false }
-      : { text: 'Activos en otra pestaña', detail: '', problem: false };
+    return { text: state.activeTab === null ? 'statusOff' : 'statusOtherTab', detail: '', problem: false };
   }
-  if (state.problem === 'engine') return { text: 'Reiniciando el motor', detail: '', problem: true };
+  if (state.problem === 'engine') return { text: 'statusRestarting', detail: '', problem: true };
   const { engine } = state;
-  if (engine.state === 'error') return { text: engine.message || 'Error en el motor', detail: '', problem: true };
+  if (engine.state === 'error') {
+    if (ERROR_CODES.includes(engine.code)) return { text: `error_${engine.code}`, detail: '', problem: true };
+    return engine.message
+      ? { text: engine.message, detail: '', problem: true, literal: true }
+      : { text: 'statusEngineError', detail: '', problem: true };
+  }
   if (engine.state === 'listening') {
     return engine.source === 'firefox'
-      ? { text: 'Escuchando Firefox', detail: '', problem: false }
-      : { text: 'Escuchando todo el sistema', detail: 'también otros programas', problem: false };
+      ? { text: 'statusFirefox', detail: '', problem: false }
+      : { text: 'statusSystem', detail: 'detailSystem', problem: false };
   }
-  if (engine.state === 'loading') return { text: 'Cargando el modelo', detail: 'unos segundos', problem: false };
-  return { text: 'Arrancando el motor', detail: '', problem: false };
+  if (engine.state === 'loading') return { text: 'statusLoading', detail: 'detailLoading', problem: false };
+  return { text: 'statusStarting', detail: '', problem: false };
 }

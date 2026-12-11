@@ -1,15 +1,19 @@
 import { describe } from '../lib/status.js';
 import { loadSettings } from '../lib/settings.js';
 
-const GUIDE = 'https://github.com/YssfDevOps/LiveCaptionFirefox#instalación';
+const GUIDE = 'https://github.com/YssfDevOps/LiveCaptionFirefox#install';
 const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
 const form = document.getElementById('settings');
 const enabled = document.getElementById('enabled');
 
+const t = (key) => (key ? browser.i18n.getMessage(key) : '');
+for (const element of document.querySelectorAll('[data-i18n]')) element.textContent = t(element.dataset.i18n);
+document.documentElement.lang = browser.i18n.getUILanguage();
+
 function render(state) {
   const status = describe(state, tab.id);
-  document.getElementById('status').textContent = status.text;
-  document.getElementById('detail').textContent = status.detail;
+  document.getElementById('status').textContent = status.literal ? status.text : t(status.text);
+  document.getElementById('detail').textContent = t(status.detail);
   document.getElementById('help').hidden = !status.help;
   document.body.classList.toggle('problem', status.problem);
   enabled.checked = state.activeTab === tab.id;

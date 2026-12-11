@@ -38,11 +38,11 @@ class Session:
             try:
                 transcriber = _transcriber(settings["model"])
             except FileNotFoundError as error:
-                emit({"type": "status", "state": "error", "message": str(error)})
+                emit({"type": "status", "state": "error", "code": "model_missing", "message": str(error)})
                 return
             except Exception:
                 log.exception("No se pudo cargar el modelo")
-                emit({"type": "status", "state": "error",
+                emit({"type": "status", "state": "error", "code": "gpu",
                       "message": "No se pudo cargar el modelo en la GPU."})
                 return
             if self._stop.is_set():
@@ -51,7 +51,7 @@ class Session:
                 capture = open_capture(self._firefox_pid)
             except Exception:
                 log.exception("No se pudo abrir la captura")
-                emit({"type": "status", "state": "error",
+                emit({"type": "status", "state": "error", "code": "capture",
                       "message": "No se puede capturar el audio del PC."})
                 return
             emit({"type": "status", "state": "listening", "source": capture.source})
@@ -62,7 +62,7 @@ class Session:
                     stream.feed(capture.read())
                 except Exception:
                     log.exception("La captura se ha interrumpido")
-                    emit({"type": "status", "state": "error",
+                    emit({"type": "status", "state": "error", "code": "audio_lost",
                           "message": "Se ha perdido el audio. Desactiva y vuelve a activar."})
                     return
                 if caption := stream.step():

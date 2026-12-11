@@ -120,7 +120,7 @@ test('cambiar solo el aspecto no reinicia la sesión', () => {
 test('el estado del motor llega a la pestaña y se guarda', () => {
   const status = { type: 'status', state: 'listening', source: 'system' };
   const out = run([...READY, { type: 'message', data: status }]);
-  assert.deepEqual(out.state.engine, { state: 'listening', source: 'system', message: '' });
+  assert.deepEqual(out.state.engine, { state: 'listening', source: 'system', message: '', code: '' });
   assert.deepEqual(out.toTab, [{ tabId: 7, message: status }]);
 });
 

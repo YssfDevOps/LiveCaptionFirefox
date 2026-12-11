@@ -1,62 +1,62 @@
 <!DOCTYPE html>
-<html lang="es">
+<html>
 <head>
   <meta charset="utf-8">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <div class="screen" aria-live="polite">
-    <p class="line"><span id="status">Comprobando el motor</span><span id="detail" class="pending"></span></p>
+    <p class="line"><span id="status" data-i18n="statusChecking">Comprobando el motor</span><span id="detail" class="pending"></span></p>
   </div>
 
   <label class="switch">
     <input type="checkbox" id="enabled" role="switch">
     <span class="track" aria-hidden="true"></span>
-    <span>Subtítulos en esta pestaña</span>
+    <span data-i18n="enable">Subtítulos en esta pestaña</span>
   </label>
 
   <form id="settings">
-    <label class="row">Idioma del vídeo
+    <label class="row"><span data-i18n="language">Idioma del vídeo</span>
       <select name="language">
-        <option value="auto">Detectar</option>
-        <option value="en">Inglés</option>
-        <option value="es">Español</option>
-        <option value="ko">Coreano</option>
+        <option value="auto" data-i18n="langAuto">Detectar</option>
+        <option value="en" data-i18n="langEn">Inglés</option>
+        <option value="es" data-i18n="langEs">Español</option>
+        <option value="ko" data-i18n="langKo">Coreano</option>
       </select>
     </label>
 
     <fieldset class="row">
-      <legend>Retraso o precisión</legend>
+      <legend data-i18n="preset">Retraso o precisión</legend>
       <div class="segments">
-        <label><input type="radio" name="preset" value="fast"><span>Rápido</span></label>
-        <label><input type="radio" name="preset" value="balanced"><span>Equilibrado</span></label>
-        <label><input type="radio" name="preset" value="accurate"><span>Preciso</span></label>
+        <label><input type="radio" name="preset" value="fast"><span data-i18n="presetFast">Rápido</span></label>
+        <label><input type="radio" name="preset" value="balanced"><span data-i18n="presetBalanced">Equilibrado</span></label>
+        <label><input type="radio" name="preset" value="accurate"><span data-i18n="presetAccurate">Preciso</span></label>
       </div>
     </fieldset>
 
-    <label class="row">Tamaño del texto
+    <label class="row"><span data-i18n="fontScale">Tamaño del texto</span>
       <input type="range" name="fontScale" min="0.6" max="2" step="0.1">
     </label>
 
     <fieldset class="row">
-      <legend>Posición</legend>
+      <legend data-i18n="position">Posición</legend>
       <div class="segments">
-        <label><input type="radio" name="position" value="bottom"><span>Abajo</span></label>
-        <label><input type="radio" name="position" value="top"><span>Arriba</span></label>
+        <label><input type="radio" name="position" value="bottom"><span data-i18n="positionBottom">Abajo</span></label>
+        <label><input type="radio" name="position" value="top"><span data-i18n="positionTop">Arriba</span></label>
       </div>
     </fieldset>
 
-    <label class="row">Modelo
+    <label class="row"><span data-i18n="model">Modelo</span>
       <select name="model">
-        <option value="large-v3-turbo">Turbo (recomendado)</option>
-        <option value="large-v3">Completo: más lento, mejor en coreano</option>
+        <option value="large-v3-turbo" data-i18n="modelTurbo">Turbo (recomendado)</option>
+        <option value="large-v3" data-i18n="modelFull">Completo: más lento, mejor en coreano</option>
       </select>
     </label>
   </form>
 
   <p class="foot">
-    <button type="button" id="help" class="link" hidden>Cómo instalar el motor</button>
-    <span id="shortcut">Atajo: Alt+Mayús+C</span>
+    <button type="button" id="help" class="link" hidden data-i18n="help">Cómo instalar el motor</button>
+    <span id="shortcut" data-i18n="shortcut">Atajo: Alt+Mayús+C</span>
   </p>
   <script type="module" src="popup.js"></script>
 </body>

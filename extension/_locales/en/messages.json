@@ -1,0 +1,128 @@
+{
+  "extName": {
+    "message": "Live Captions"
+  },
+  "extDescription": {
+    "message": "Real-time subtitles for any video, generated on your PC. The audio never leaves your computer."
+  },
+  "actionTitle": {
+    "message": "Live Captions (Alt+Shift+C)"
+  },
+  "commandToggle": {
+    "message": "Turn captions on or off in this tab"
+  },
+  "statusChecking": {
+    "message": "Checking the engine"
+  },
+  "statusInstall": {
+    "message": "Engine not installed"
+  },
+  "detailInstall": {
+    "message": "run Install.cmd"
+  },
+  "statusPage": {
+    "message": "This page doesn't allow captions"
+  },
+  "statusOff": {
+    "message": "Captions off"
+  },
+  "statusOtherTab": {
+    "message": "On in another tab"
+  },
+  "statusRestarting": {
+    "message": "Restarting the engine"
+  },
+  "statusEngineError": {
+    "message": "Engine error"
+  },
+  "statusFirefox": {
+    "message": "Listening to Firefox"
+  },
+  "statusSystem": {
+    "message": "Listening to the whole system"
+  },
+  "detailSystem": {
+    "message": "other apps too"
+  },
+  "statusLoading": {
+    "message": "Loading the model"
+  },
+  "detailLoading": {
+    "message": "a few seconds"
+  },
+  "statusStarting": {
+    "message": "Starting the engine"
+  },
+  "enable": {
+    "message": "Captions in this tab"
+  },
+  "language": {
+    "message": "Video language"
+  },
+  "langAuto": {
+    "message": "Detect"
+  },
+  "langEn": {
+    "message": "English"
+  },
+  "langEs": {
+    "message": "Spanish"
+  },
+  "langKo": {
+    "message": "Korean"
+  },
+  "preset": {
+    "message": "Speed or accuracy"
+  },
+  "presetFast": {
+    "message": "Fast"
+  },
+  "presetBalanced": {
+    "message": "Balanced"
+  },
+  "presetAccurate": {
+    "message": "Accurate"
+  },
+  "fontScale": {
+    "message": "Text size"
+  },
+  "position": {
+    "message": "Position"
+  },
+  "positionBottom": {
+    "message": "Bottom"
+  },
+  "positionTop": {
+    "message": "Top"
+  },
+  "model": {
+    "message": "Model"
+  },
+  "modelTurbo": {
+    "message": "Turbo (recommended)"
+  },
+  "modelFull": {
+    "message": "Full: slower, better for Korean"
+  },
+  "help": {
+    "message": "How to install the engine"
+  },
+  "shortcut": {
+    "message": "Shortcut: Alt+Shift+C"
+  },
+  "error_model_missing": {
+    "message": "Model missing: run Install.cmd"
+  },
+  "error_gpu": {
+    "message": "Couldn't load the model on the GPU"
+  },
+  "error_capture": {
+    "message": "Can't capture the PC's audio"
+  },
+  "error_audio_lost": {
+    "message": "Audio lost: turn captions off and on"
+  },
+  "error_settings": {
+    "message": "Invalid settings"
+  }
+}
