@@ -1,5 +1,5 @@
 @echo off
-rem Doble clic para instalar o actualizar el motor de subtitulos.
+rem Double-click to install or update the captions engine.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\setup.ps1" %*
 echo.
 pause
