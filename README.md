@@ -81,9 +81,9 @@ uses the internet.
 
 ### 2. Install the add-on
 
-Download the signed **`.xpi`** from the
-[latest release](https://github.com/YssfDevOps/LiveCaptionFirefox/releases/latest) and drag it onto
-a Firefox window. Firefox keeps it installed for good and updates nothing behind your back.
+Download **[live-captions.xpi](https://github.com/YssfDevOps/LiveCaptionFirefox/releases/latest/download/live-captions.xpi)**
+from the [latest release](https://github.com/YssfDevOps/LiveCaptionFirefox/releases/latest) and drag
+it onto a Firefox window. It's signed by Mozilla, so Firefox keeps it installed for good.
 
 > Building it yourself? See [Signing your own copy](#signing-your-own-copy).
 
@@ -157,6 +157,34 @@ On an RTX 5070 Ti with the Turbo model ([details](docs/latencia.md)):
 2. Double-click **`Uninstall.cmd`**: it removes the Firefox registration, the private Python, the
    libraries and the models.
 3. Delete the folder.
+
+## Publishing a release (maintainers)
+
+Releases are signed and published by GitHub Actions
+([`.github/workflows/release.yml`](.github/workflows/release.yml)): pushing a version tag runs the
+tests, signs the add-on with Mozilla (unlisted) and attaches `live-captions.xpi` to a new release.
+
+**Once:** in addons.mozilla.org, open
+[Manage API Keys](https://addons.mozilla.org/developers/addon/api/key/) and generate credentials.
+Then, in this repository on GitHub, go to **Settings → Secrets and variables → Actions → New
+repository secret** and add two secrets:
+
+| Name | Value |
+|---|---|
+| `AMO_JWT_ISSUER` | your *JWT issuer* |
+| `AMO_JWT_SECRET` | your *JWT secret* |
+
+**Every release:** raise `version` in [`extension/manifest.json`](extension/manifest.json), commit,
+and push a tag with the same number:
+
+```powershell
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+Follow it in the **Actions** tab; signing usually takes a few minutes. If a run fails after
+signing, the signed file is still attached to the run as an artifact (Mozilla won't sign the same
+version twice).
 
 ## Signing your own copy
 

@@ -1,0 +1,79 @@
+# Publishing a version tag (v0.2.0, v0.3.0…) signs the add-on with Mozilla (unlisted: it is not
+# listed on addons.mozilla.org) and attaches the signed .xpi to a GitHub release.
+# Needs two repository secrets with your addons.mozilla.org API keys:
+# AMO_JWT_ISSUER and AMO_JWT_SECRET.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # create the release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the tag matches the manifest version
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match manifest.json version $version. Raise the version, commit, and tag v$version."
+            exit 1
+          fi
+
+      - name: Check the API keys are set
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
+            echo "::error::Add the AMO_JWT_ISSUER and AMO_JWT_SECRET secrets in Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - name: Unit tests
+        run: node --test
+
+      - name: Lint
+        run: npx --yes web-ext@10.9.0 lint -s .
+
+      - name: Sign with Mozilla (unlisted)
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          npx --yes web-ext@10.9.0 sign -s . --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET" \
+            --approval-timeout 1800000
+          # A fixed name lets the README link straight to the latest download.
+          mv web-ext-artifacts/*.xpi live-captions.xpi
+
+      # Kept with the run too: if publishing fails, the signed file isn't lost.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-captions-${{ github.ref_name }}
+          path: extension/live-captions.xpi
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" live-captions.xpi \
+            --title "Live Captions $GITHUB_REF_NAME" --generate-notes \
+            --notes "Install the engine with **Install.cmd**, then drag **live-captions.xpi** onto Firefox. See the README for details."
