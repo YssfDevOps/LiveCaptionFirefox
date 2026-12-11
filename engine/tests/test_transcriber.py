@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from livecaptions.transcriber import Transcriber
@@ -36,3 +37,41 @@ def test_missing_model_names_setup_script():
 def test_keep_segment(text, no_speech, logprob, ratio, keep):
     from livecaptions.transcriber import keep_segment
     assert keep_segment(text, no_speech, logprob, ratio) is keep
+
+
+def stub(probabilities):
+    """Transcriber con un modelo falso que solo dice qué idiomas oye."""
+    class Info:
+        language = None
+
+    class Model:
+        def detect_language(self, audio):
+            return probabilities[0][0], probabilities[0][1], probabilities
+
+        def transcribe(self, audio, language, **_):
+            self.language = Info.language = language
+            return iter(()), Info()
+
+    transcriber = Transcriber.__new__(Transcriber)
+    transcriber._model = Model()
+    return transcriber
+
+
+AUDIO = np.zeros(16000, np.float32)
+
+
+def test_auto_only_chooses_english_or_spanish():
+    # Con música de fondo Whisper puede dudar entre idiomas que no están en el vídeo.
+    transcriber = stub([("pt", 0.6), ("es", 0.3), ("en", 0.1)])
+    assert transcriber.transcribe(AUDIO, None, 1, "")[1] == "es"
+
+
+@pytest.mark.parametrize("probabilities, switch_p, expected", [
+    ([("ja", 0.9), ("es", 0.06), ("en", 0.04)], 0.5, "en"),   # un personaje habla japonés
+    ([("es", 0.7), ("en", 0.3)], 0.5, "es"),                 # español claro: cambia
+    ([("es", 0.7), ("en", 0.3)], 0.8, "en"),                 # frase corta: hace falta más
+    ([("es", 0.9), ("en", 0.1)], 0.8, "es"),
+])
+def test_language_has_inertia(probabilities, switch_p, expected):
+    transcriber = stub(probabilities)
+    assert transcriber.transcribe(AUDIO, None, 1, "", current="en", switch_p=switch_p)[1] == expected

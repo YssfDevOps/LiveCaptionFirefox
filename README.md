@@ -35,8 +35,8 @@ video, fullscreen included.
 - 🔒 **Private:** audio stays in memory. Nothing is written to disk, nothing goes online.
 - 🪶 **Light:** the add-on only touches the tab you switch it on in. Off, it costs nothing. The
   engine starts when you need it and closes 5 minutes after you stop, freeing the GPU.
-- 🌍 **Many languages:** *Detect* handles any language Whisper knows (about 99); English, Spanish
-  and Korean can also be picked by hand. It transcribes; it doesn't translate.
+- 🌍 **English and Spanish:** *Detect* picks between the two on its own, or you can fix one by
+  hand. It transcribes; it doesn't translate.
 - 🗣️ **Speaks your language:** the add-on's interface is in English or Spanish, following Firefox.
 - 🕶️ **Works in private windows** once you allow it (see below).
 
@@ -122,11 +122,11 @@ button). They're stored only in this Firefox profile.
 
 | Setting | What it does |
 |---|---|
-| **Video language** | *Detect* recognises the language after ~2 s of speech. Picking *English*, *Spanish* or *Korean* avoids mistakes in short lines. |
-| **Speed or accuracy** | *Fast* shows text sooner, *Accurate* makes fewer mistakes. *Balanced* is the default. |
+| **Video language** | *Detect* chooses English or Spanish after ~2 s of speech. Picking one by hand avoids mistakes in short lines. |
+| **Speed or accuracy** | *Fast* shows text sooner, *Accurate* waits longer before showing it. *Fast* and *Balanced* rewrite each line with a more careful pass as it closes, so their final text is as good as *Accurate*'s. *Balanced* is the default. |
 | **Text size** | The line on the popup's screen previews the size as you drag. |
 | **Position** | *Bottom* or *Top* of the video. |
-| **Model** | *Turbo (recommended)*. *Full* (`large-v3`) is slower but better for Korean; install it first with `scripts\setup.ps1 -LargeV3`. |
+| **Model** | *Turbo (recommended)*. *Full* (`large-v3`) is slower; install it first with `scripts\setup.ps1 -LargeV3`. |
 
 What the screen can say:
 
@@ -147,9 +147,13 @@ On an RTX 5070 Ti with the Turbo model ([details](docs/latencia.md)):
 
 | Preset | First text | Text confirmed (median) |
 |---|---|---|
-| Fast | ~0.6–0.7 s | ~0.4–0.6 s after each word |
-| Balanced | ~0.8–0.9 s | ~0.7–0.9 s |
-| Accurate | ~1.1–1.2 s | ~1.5 s |
+| Fast | ~0.7–0.8 s | ~0.6 s after each word |
+| Balanced | ~0.9 s | ~0.8–0.9 s |
+| Accurate | ~1.1 s | ~1.5 s |
+
+With loud music, background voices and explosions, *Fast* made the fewest mistakes of the three
+in our tests: each line is rewritten with a careful pass as it closes, and lines that repeat an
+earlier one or loop on themselves are dropped.
 
 ## Privacy and security
 

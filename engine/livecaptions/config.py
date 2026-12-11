@@ -10,15 +10,21 @@ ENGINE_DIR = Path(__file__).resolve().parent.parent
 class Preset:
     step_s: float
     beam_size: int
+    # Al cerrar la frase se vuelve a transcribir entera con este beam (0: no). El texto
+    # provisional sale igual de rápido y el definitivo gana precisión: sin esto, el beam 1
+    # repite la frase anterior o inventa palabras con música de fondo.
+    final_beam: int = 0
 
 
 PRESETS = {
-    "fast": Preset(step_s=0.4, beam_size=1),
-    "balanced": Preset(step_s=0.6, beam_size=1),
+    "fast": Preset(step_s=0.4, beam_size=1, final_beam=5),
+    "balanced": Preset(step_s=0.6, beam_size=1, final_beam=5),
     "accurate": Preset(step_s=1.0, beam_size=5),
 }
 MODELS = ("large-v3-turbo", "large-v3")
-LANGUAGES = ("auto", "en", "es", "ko")
+LANGUAGES = ("auto", "en", "es")
+# "auto" solo elige entre estos: con ruido, Whisper confunde el idioma y acaba traduciendo.
+AUTO_LANGUAGES = ("en", "es")
 
 
 def model_dir(name: str) -> Path:

@@ -37,3 +37,43 @@ pasada retranscribe menos audio. En frases cortas no se corta: allí la pausa ya
 cortar antes hacía que Whisper inventara una palabra («gracias») en el silencio siguiente.
 Con esta prueba de voz sintética (frases cortas) las cifras quedan dentro del ruido entre
 ejecuciones; el ajuste Rápido varía entre 0 % y 2 % de errores con o sin el cambio.
+
+## 2026-12-11: precisión con ruido
+
+Nueva prueba, fuera del repositorio: voz sintética de Windows con eco, música, voces de
+fondo y explosiones al mismo volumen que el diálogo, y una escena en inglés con un personaje que
+habla en español. Reloj simulado (la GPU no limita), modelo turbo. Errores por palabra, total de
+las 7 situaciones:
+
+| Cambio | Rápido |
+|---|---|
+| Antes de estos cambios (sin cierre con beam 5) | 28,4 % |
+| Con cierre con beam 5 | 24,5 % |
+| + filtro de eco e inercia de idioma | 15,8 % |
+| + bucles, «gracias» repetidos e idioma acumulado | **12,7 %** |
+
+Con el último motor, Preciso queda en 13,7 % y Equilibrado en 17,4 %. Probado y descartado:
+contexto de 500 caracteres (21 %), sin contexto (18,6 %) y cierre con beam 8 (11,8 %, mejora
+solo en la situación más extrema a cambio de más GPU).
+
+Qué hace cada cambio:
+
+- **Cierre con beam 5:** al cerrarse una frase se transcribe de nuevo con beam 5 y ese texto es
+  el definitivo. Lo provisional sigue saliendo con beam 1, así que el retraso no cambia; la
+  pasada extra cuesta unos 0,13 s al final de cada frase. Era la causa de las frases repetidas y
+  de los «gracias» inventados con beam 1.
+- **Idioma automático solo entre inglés y español.** Con ruido, Whisper confundía el idioma y
+  acababa traduciendo (en español con voces de fondo, un 96 % de palabras mal).
+- **Inercia de idioma:** el idioma de la sesión sale de varias frases y solo cambia si el otro
+  tiene al menos un 75 % (90 % en frases de menos de 2 s). Una frase en japonés en una película
+  en inglés ya no deja los subtítulos en japonés durante un minuto.
+- **Eco:** se descarta una frase que copia 4 palabras seguidas o más (y al menos el 60 %) de lo
+  dicho justo antes; Whisper la saca del contexto cuando no entiende el audio.
+- **Bucles:** un trozo de 1 a 4 palabras repetido más de 2 veces seguidas se recorta («no, no,
+  no» se deja).
+- **Relleno:** un «gracias» o «thank you» suelto igual al subtítulo anterior se descarta. Whisper
+  les da la misma seguridad que a uno real, así que no se pueden filtrar por confianza.
+
+Tiempo real con la voz limpia de la tabla de arriba: Rápido confirma en 0,57–0,6 s (antes
+0,33–0,58 s; en automático ahora detecta el idioma en cada pasada) con 0–3 % de errores. Queda
+algún «thank you» suelto inventado en el silencio final.

@@ -1,3 +1,5 @@
+export const LANGUAGES = ['auto', 'en', 'es'];
+
 export const DEFAULT_SETTINGS = {
   language: 'auto',
   preset: 'balanced',
@@ -9,5 +11,8 @@ export const DEFAULT_SETTINGS = {
 // Todo queda en este PC: storage.local, nunca storage.sync.
 export async function loadSettings() {
   const { settings } = await browser.storage.local.get('settings');
-  return { ...DEFAULT_SETTINGS, ...settings };
+  const merged = { ...DEFAULT_SETTINGS, ...settings };
+  // El coreano dejó de estar disponible: quien lo tenía guardado vuelve a «Detectar».
+  if (!LANGUAGES.includes(merged.language)) merged.language = DEFAULT_SETTINGS.language;
+  return merged;
 }

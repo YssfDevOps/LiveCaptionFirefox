@@ -114,3 +114,8 @@ def test_emit_from_other_threads_is_not_interleaved():
     for t in threads:
         t.join()
     assert len(decode(stdout.getvalue())) == 200
+
+
+def test_korean_from_an_old_add_on_means_detect():
+    from livecaptions.native import _settings
+    assert _settings({"language": "ko", "preset": "fast", "model": "large-v3-turbo"})["language"] is None

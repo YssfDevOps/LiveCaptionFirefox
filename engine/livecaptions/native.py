@@ -57,6 +57,8 @@ class Writer:
 
 def _settings(message: dict) -> dict | str:
     language, preset, model = (message.get(k) for k in ("language", "preset", "model"))
+    if language == "ko":
+        language = "auto"  # el add-on 0.2.0 aún ofrece coreano; ya no se transcribe
     if language not in LANGUAGES:
         return "Idioma no disponible."
     if preset not in PRESETS:

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .config import SAMPLE_RATE, model_dir
+from .config import AUTO_LANGUAGES, SAMPLE_RATE, model_dir
 
 # El motor nunca usa la red: los modelos los baja y verifica scripts/setup.ps1.
 os.environ["HF_HUB_OFFLINE"] = "1"
@@ -64,7 +64,18 @@ class Transcriber:
         self.transcribe(noise.astype(np.float32), None, 1, "")
 
     def transcribe(self, audio: np.ndarray, language: str | None,
-                   beam_size: int, prompt: str) -> tuple[list[Word], str]:
+                   beam_size: int, prompt: str, current: str | None = None,
+                   switch_p: float = 0.75) -> tuple[list[Word], str]:
+        """Sin idioma, elige entre AUTO_LANGUAGES. Para dejar `current` hace falta que el otro
+        idioma tenga al menos `switch_p`: una frase en japonés en una película en inglés no
+        debe cambiar los subtítulos de idioma."""
+        if language is None:
+            _, _, probabilities = self._model.detect_language(audio)
+            scores = dict(probabilities)
+            self.language_scores = {code: scores.get(code, 0.0) for code in AUTO_LANGUAGES}
+            language = max(AUTO_LANGUAGES, key=lambda code: scores.get(code, 0.0))
+            if current in AUTO_LANGUAGES and scores.get(language, 0.0) < switch_p:
+                language = current
         segments, info = self._model.transcribe(
             audio,
             language=language,
