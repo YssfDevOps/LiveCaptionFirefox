@@ -92,8 +92,16 @@ select:focus-visible, input[type="range"]:focus-visible, .link:focus-visible { o
 .segments input:checked + span { background: var(--ink); color: white; }
 .segments input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
 
+.foot {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+#shortcut { margin-left: auto; }
 .link {
-  margin-top: 14px;
   padding: 0;
   border: 0;
   background: none;

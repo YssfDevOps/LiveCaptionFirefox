@@ -1,8 +1,12 @@
-// Dibuja los subtítulos sobre el vídeo de esta página o de este frame.
+// Dibuja los subtítulos sobre el vídeo de esta página o de este frame. Solo se inyecta en la
+// pestaña donde se activan, y apagado no hace nada: ni temporizadores ni observadores.
 (() => {
+  if (globalThis.__liveCaptions) return; // ya inyectado (recarga del script, varios avisos)
+  globalThis.__liveCaptions = true;
+
   const { pickVideo, videoScore, overlayBox } = globalThis.LiveCaptionsLayout;
   const FINAL_LINGER_MS = 4000;
-  const REFRESH_MS = 250;
+  const NEW_VIDEO_POLL_MS = 2000; // por si la página añade un vídeo sin moverse nada
 
   let settings = null; // null: subtítulos apagados en esta pestaña
   let host = null;
@@ -10,41 +14,17 @@
   let committedEl = null;
   let partialEl = null;
   let hideTimer = null;
-  let refreshTimer = null;
+  let pollTimer = null;
+  let frame = 0;
+  let watched = null;
   let reportedScore = -1;
-  let scoreTimer = null;
-
-  function measure() {
-    const videos = [...document.querySelectorAll('video')];
-    const rects = videos.map((video) => video.getBoundingClientRect());
-    return {
-      rects,
-      list: videos.map((video, i) => ({
-        width: rects[i].width, height: rects[i].height, paused: video.paused, visible: isVisible(rects[i]),
-      })),
-    };
-  }
-
-  // El background elige un solo frame (el del mejor vídeo) para dibujar los subtítulos.
-  function report() {
-    if (!settings) return;
-    const score = videoScore(measure().list);
-    if (score !== reportedScore) {
-      reportedScore = score;
-      browser.runtime.sendMessage({ type: 'frameScore', score }).catch(() => {});
-    }
-  }
+  const resizes = new ResizeObserver(() => schedule());
 
   const STYLE = `
     :host { all: initial; }
-    .box {
-      position: fixed;
-      display: flex;
-      justify-content: center;
-      pointer-events: none;
-    }
+    .box { position: fixed; display: flex; justify-content: center; pointer-events: none; }
     .text {
-      /* Solo caben dos líneas: alineado abajo, lo que sobra se recorta por arriba. */
+      /* Dos líneas como máximo: alineado abajo, lo que sobra se recorta por arriba. */
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
@@ -64,6 +44,77 @@
     .partial { color: rgb(255 255 255 / 0.62); }
     .box:not(:has(.inner > span:not(:empty))), .box[hidden] { display: none; }
   `;
+
+  function isVisible(rect) {
+    return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0
+      && rect.top < window.innerHeight && rect.left < window.innerWidth;
+  }
+
+  function measure() {
+    const videos = [...document.querySelectorAll('video')];
+    const rects = videos.map((video) => video.getBoundingClientRect());
+    const list = videos.map((video, i) => ({
+      width: rects[i].width, height: rects[i].height, paused: video.paused, visible: isVisible(rects[i]),
+    }));
+    return { videos, rects, list };
+  }
+
+  // Todo cambio (scroll, tamaño, play/pause) acaba aquí, como mucho una vez por fotograma.
+  function schedule() {
+    if (settings && !frame) frame = requestAnimationFrame(update);
+  }
+
+  function update() {
+    frame = 0;
+    if (!settings) return;
+    const { videos, rects, list } = measure();
+    const score = videoScore(list);
+    if (score !== reportedScore) {
+      // El background elige un solo frame (el del mejor vídeo) para dibujar los subtítulos.
+      reportedScore = score;
+      browser.runtime.sendMessage({ type: 'frameScore', score }).catch(() => {});
+    }
+    const index = pickVideo(list);
+    if (videos[index] !== watched) {
+      if (watched) resizes.unobserve(watched);
+      watched = videos[index] || null;
+      if (watched) resizes.observe(watched);
+    }
+    if (!host) return;
+    box.hidden = index < 0;
+    if (index < 0) return;
+    const layout = overlayBox(rects[index], { width: window.innerWidth, height: window.innerHeight }, settings);
+    box.style.left = `${layout.left}px`;
+    box.style.width = `${layout.width}px`;
+    box.style.top = layout.top === undefined ? '' : `${layout.top}px`;
+    box.style.bottom = layout.bottom === undefined ? '' : `${layout.bottom}px`;
+    box.style.fontSize = `${layout.fontPx}px`;
+  }
+
+  function onFullscreen() {
+    // La capa superior se apila por orden: volver a mostrarlo lo pone encima de la pantalla completa.
+    if (host?.matches(':popover-open')) {
+      host.hidePopover();
+      host.showPopover();
+    }
+    schedule();
+  }
+
+  const LISTENERS = [
+    [window, 'resize'], [window, 'scroll'], [document, 'play'], [document, 'pause'],
+    [document, 'loadedmetadata'], [document, 'emptied'],
+  ];
+
+  function activate(next) {
+    if (!settings) {
+      for (const [target, type] of LISTENERS) target.addEventListener(type, schedule, { capture: true, passive: true });
+      document.addEventListener('fullscreenchange', onFullscreen);
+      pollTimer = setInterval(schedule, NEW_VIDEO_POLL_MS);
+    }
+    settings = next;
+    reportedScore = -1; // el background puede haber olvidado este frame (recarga): se vuelve a avisar
+    schedule();
+  }
 
   function ensureHost() {
     if (host) return;
@@ -89,53 +140,17 @@
     box.append(text);
     shadow.append(style, box);
     document.documentElement.append(host);
-    document.addEventListener('fullscreenchange', raise);
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', place, { passive: true });
-    refreshTimer = setInterval(place, REFRESH_MS);
-  }
-
-  function raise() {
-    // La capa superior se apila por orden: volver a mostrarlo lo pone encima de la pantalla completa.
-    if (!host) return;
-    if (host.matches(':popover-open')) host.hidePopover();
     host.showPopover();
-    place();
-  }
-
-  function isVisible(rect) {
-    return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0
-      && rect.top < window.innerHeight && rect.left < window.innerWidth;
-  }
-
-  function place() {
-    report();
-    if (!host || !settings) return;
-    const { rects, list } = measure();
-    const index = pickVideo(list);
-    box.hidden = index < 0;
-    if (index < 0) return;
-    const layout = overlayBox(rects[index], { width: window.innerWidth, height: window.innerHeight }, settings);
-    box.style.left = `${layout.left}px`;
-    box.style.width = `${layout.width}px`;
-    box.style.top = layout.top === undefined ? '' : `${layout.top}px`;
-    box.style.bottom = layout.bottom === undefined ? '' : `${layout.bottom}px`;
-    box.style.fontSize = `${layout.fontPx}px`;
+    schedule();
   }
 
   function showCaption(caption) {
-    if (!settings || !document.querySelector('video')) return;
+    if (!settings || !watched) return;
     ensureHost();
-    if (!host.matches(':popover-open')) raise();
     clearTimeout(hideTimer);
     committedEl.textContent = caption.committed;
     partialEl.textContent = caption.partial && caption.committed ? ` ${caption.partial}` : caption.partial;
-    if (caption.final) {
-      hideTimer = setTimeout(() => {
-        committedEl.textContent = '';
-        partialEl.textContent = '';
-      }, FINAL_LINGER_MS);
-    }
+    if (caption.final) hideTimer = setTimeout(clear, FINAL_LINGER_MS);
   }
 
   function clear() {
@@ -146,34 +161,26 @@
     }
   }
 
-  function remove() {
+  function deactivate() {
+    if (!settings) return;
     settings = null;
     reportedScore = -1;
-    clearInterval(scoreTimer);
-    clearTimeout(hideTimer);
-    clearInterval(refreshTimer);
-    document.removeEventListener('fullscreenchange', raise);
-    window.removeEventListener('resize', place);
-    window.removeEventListener('scroll', place);
+    clear();
+    clearInterval(pollTimer);
+    cancelAnimationFrame(frame);
+    frame = 0;
+    resizes.disconnect();
+    watched = null;
+    for (const [target, type] of LISTENERS) target.removeEventListener(type, schedule, { capture: true });
+    document.removeEventListener('fullscreenchange', onFullscreen);
     host?.remove();
     host = null;
   }
 
-  // Al cargar (o recargar) pregunta si la pestaña tiene los subtítulos activos.
-  browser.runtime.sendMessage({ type: 'frameReady' }).catch(() => {});
-
   browser.runtime.onMessage.addListener((message) => {
-    if (message.type === 'settings') {
-      const first = !settings;
-      settings = message.settings;
-      if (first) scoreTimer = setInterval(report, 1000);
-      place();
-    } else if (message.type === 'clear') {
-      clear();
-    } else if (message.type === 'caption') {
-      showCaption(message);
-    } else if (message.type === 'hide') {
-      remove();
-    }
+    if (message.type === 'settings') activate(message.settings);
+    else if (message.type === 'caption') showCaption(message);
+    else if (message.type === 'clear') clear();
+    else if (message.type === 'hide') deactivate();
   });
 })();

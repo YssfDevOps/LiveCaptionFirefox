@@ -1,8 +1,9 @@
 {
   "manifest_version": 2,
   "name": "Subtítulos locales",
-  "version": "0.1.0",
-  "description": "Subtítulos en tiempo real generados en tu PC. El audio no sale del ordenador.",
+  "version": "0.2.0",
+  "description": "Subtítulos en tiempo real para cualquier vídeo, generados en tu PC. El audio no sale del ordenador.",
+  "homepage_url": "https://github.com/YssfDevOps/LiveCaptionFirefox",
   "browser_specific_settings": {
     "gecko": {
       "id": "live-captions@local",
@@ -10,22 +11,18 @@
       "data_collection_permissions": { "required": ["none"] }
     }
   },
-  "permissions": ["storage", "tabs"],
+  "incognito": "spanning",
+  "permissions": ["storage", "nativeMessaging", "webNavigation", "<all_urls>"],
   "background": { "page": "background.html", "persistent": true },
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["lib/layout.js", "content.js"],
-      "all_frames": true,
-      "run_at": "document_idle"
-    }
-  ],
   "browser_action": {
-    "default_title": "Subtítulos locales",
+    "default_title": "Subtítulos locales (Alt+Mayús+C)",
     "default_popup": "popup/popup.html",
-    "default_icon": "icons/icon.svg"
+    "default_icon": "icons/off-dark.svg",
+    "theme_icons": [
+      { "light": "icons/off-light.svg", "dark": "icons/off-dark.svg", "size": 16 },
+      { "light": "icons/off-light.svg", "dark": "icons/off-dark.svg", "size": 32 }
+    ]
   },
-  "options_ui": { "page": "options/options.html", "open_in_tab": false },
   "commands": {
     "toggle-captions": {
       "suggested_key": { "default": "Alt+Shift+C" },
@@ -33,5 +30,5 @@
     }
   },
   "icons": { "48": "icons/icon.svg", "96": "icons/icon.svg" },
-  "content_security_policy": "default-src 'self'; connect-src ws://127.0.0.1:47653; object-src 'none'"
+  "content_security_policy": "default-src 'self'; object-src 'none'"
 }

@@ -1,13 +1,15 @@
 import { initialState, reduce } from './lib/protocol.js';
 import { loadSettings } from './lib/settings.js';
 
-const ENGINE_URL = 'ws://127.0.0.1:47653';
+const HOST = 'live_captions';
+const SCRIPTS = ['lib/layout.js', 'content.js'];
+const ICON_ON = { path: 'icons/on.svg' };
 
-let socket = null;
+let port = null;
 let reconnectTimer = null;
+let idleTimer = null;
 let activeOrigin = null;
-const { token } = await browser.storage.local.get('token');
-let state = initialState(token || '', await loadSettings());
+let state = initialState(await loadSettings());
 
 function originOf(url) {
   try {
@@ -17,32 +19,26 @@ function originOf(url) {
   }
 }
 
+// Firefox arranca el motor (native messaging) y solo deja hablar con él a este add-on.
 function connect() {
-  socket = new WebSocket(ENGINE_URL);
-  const current = socket;
-  current.onopen = () => dispatch({ type: 'socketOpen' });
-  current.onmessage = (event) => {
-    try {
-      dispatch({ type: 'message', data: JSON.parse(event.data) });
-    } catch {
-      // Un mensaje ilegible del motor se ignora.
-    }
-  };
-  current.onclose = (event) => {
-    if (socket === current) {
-      socket = null;
-      dispatch({ type: 'socketClosed', code: event.code });
-    }
-  };
+  const current = browser.runtime.connectNative(HOST);
+  port = current;
+  current.onMessage.addListener((data) => {
+    if (port === current && data && typeof data === 'object') dispatch({ type: 'message', data });
+  });
+  current.onDisconnect.addListener((closed) => {
+    if (port !== current) return;
+    port = null;
+    const missing = /no such native application/i.test(closed.error?.message || '');
+    dispatch({ type: 'disconnected', missing });
+  });
 }
 
 function dispatch(event) {
   const previousTab = state.activeTab;
   const out = reduce(state, event);
   state = out.state;
-  for (const message of out.send) {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
-  }
+  for (const message of out.send) port?.postMessage(message);
   for (const { tabId, frameId, message } of out.toTab) {
     const options = frameId === undefined ? undefined : { frameId };
     browser.tabs.sendMessage(tabId, message, options).catch(() => {
@@ -50,26 +46,39 @@ function dispatch(event) {
       if (frameId !== undefined) dispatch({ type: 'frameGone', tabId, frameId });
     });
   }
-  if (out.connect && !socket) connect();
+  if (out.connect && !port) connect();
+  if (out.disconnect && port) {
+    port.disconnect(); // el motor termina y libera la tarjeta gráfica
+    port = null;
+  }
   if (out.reconnectIn !== null) {
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(() => dispatch({ type: 'reconnect' }), out.reconnectIn);
   }
-  if (previousTab !== state.activeTab) updateBadges(previousTab);
-  browser.runtime.sendMessage({ type: 'state', state: publicState() }).catch(() => {});
+  if (out.idleIn !== null) {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => dispatch({ type: 'idle' }), out.idleIn);
+  }
+  if (previousTab !== state.activeTab) updateIcons(previousTab);
+  if (out.changed) browser.runtime.sendMessage({ type: 'state', state: publicState() }).catch(() => {});
 }
 
-function updateBadges(previousTab) {
-  if (previousTab !== null) browser.browserAction.setBadgeText({ text: '', tabId: previousTab }).catch(() => {});
-  if (state.activeTab !== null) {
-    browser.browserAction.setBadgeBackgroundColor({ color: '#2F6FDB' });
-    browser.browserAction.setBadgeText({ text: 'CC', tabId: state.activeTab }).catch(() => {});
-  }
+function updateIcons(previousTab) {
+  if (previousTab !== null) browser.browserAction.setIcon({ tabId: previousTab, path: null }).catch(() => {});
+  if (state.activeTab !== null) browser.browserAction.setIcon({ tabId: state.activeTab, ...ICON_ON }).catch(() => {});
 }
 
 function publicState() {
-  const { activeTab, problem, engine, socket: connection, settings } = state;
-  return { activeTab, problem, engine, connection, settings, hasToken: Boolean(state.token) };
+  const { activeTab, problem, engine, connection, settings, frames, captionFrame } = state;
+  return { activeTab, problem, engine, connection, settings, frames, captionFrame };
+}
+
+// El script de los subtítulos solo entra en la pestaña donde se activan, nunca en las demás.
+async function inject(tabId, frameId) {
+  const target = frameId === undefined ? { allFrames: true } : { frameId };
+  for (const file of SCRIPTS) {
+    await browser.tabs.executeScript(tabId, { file, runAt: 'document_idle', ...target });
+  }
 }
 
 async function toggle(tabId) {
@@ -78,6 +87,12 @@ async function toggle(tabId) {
     return;
   }
   const tab = await browser.tabs.get(tabId);
+  try {
+    await inject(tabId);
+  } catch {
+    dispatch({ type: 'enable', tabId, blocked: true }); // about:, tienda de add-ons…
+    return;
+  }
   activeOrigin = originOf(tab.url);
   dispatch({ type: 'enable', tabId });
 }
@@ -86,9 +101,7 @@ browser.runtime.onMessage.addListener((message, sender) => {
   if (sender.id !== browser.runtime.id) return undefined;
   if (message.type === 'getState') return Promise.resolve(publicState());
   if (message.type === 'toggle') return toggle(message.tabId).then(publicState);
-  if (sender.tab && message.type === 'frameReady') {
-    dispatch({ type: 'frameReady', tabId: sender.tab.id, frameId: sender.frameId });
-  } else if (sender.tab && message.type === 'frameScore' && Number.isFinite(message.score)) {
+  if (sender.tab && message.type === 'frameScore' && Number.isFinite(message.score)) {
     dispatch({ type: 'frameScore', tabId: sender.tab.id, frameId: sender.frameId, score: message.score });
   }
   return undefined;
@@ -101,17 +114,24 @@ browser.commands.onCommand.addListener(async (command) => {
 });
 
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local') return;
-  if (changes.token) dispatch({ type: 'token', token: changes.token.newValue || '' });
-  if (changes.settings) loadSettings().then((settings) => dispatch({ type: 'settings', settings }));
+  if (area === 'local' && changes.settings) {
+    loadSettings().then((settings) => dispatch({ type: 'settings', settings }));
+  }
 });
 
 browser.tabs.onRemoved.addListener((tabId) => dispatch({ type: 'tabClosed', tabId }));
 
 browser.tabs.onUpdated.addListener((tabId, change) => {
+  if (tabId !== state.activeTab) return;
   if (change.status === 'loading') dispatch({ type: 'pageLoading', tabId });
   // Cambiar de vídeo dentro del mismo sitio no apaga los subtítulos; salir del sitio sí.
-  if (tabId === state.activeTab && change.url && originOf(change.url) !== activeOrigin) {
-    dispatch({ type: 'navigated', tabId });
-  }
+  if (change.url && originOf(change.url) !== activeOrigin) dispatch({ type: 'navigated', tabId });
+});
+
+// Recargas, navegación en el mismo sitio e iframes que cargan tarde en la pestaña activa.
+browser.webNavigation.onCompleted.addListener(({ tabId, frameId }) => {
+  if (tabId !== state.activeTab) return;
+  inject(tabId, frameId)
+    .then(() => dispatch({ type: 'frameReady', tabId, frameId }))
+    .catch(() => {});
 });
