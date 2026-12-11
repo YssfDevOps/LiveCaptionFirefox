@@ -35,7 +35,9 @@ video, fullscreen included.
 - 🔒 **Private:** audio stays in memory. Nothing is written to disk, nothing goes online.
 - 🪶 **Light:** the add-on only touches the tab you switch it on in. Off, it costs nothing. The
   engine starts when you need it and closes 5 minutes after you stop, freeing the GPU.
-- 🌍 **99 languages,** detected automatically or picked by hand. It transcribes; it doesn't translate.
+- 🌍 **Many languages:** *Detect* handles any language Whisper knows (about 99); English, Spanish
+  and Korean can also be picked by hand. It transcribes; it doesn't translate.
+- 🗣️ **Speaks your language:** the add-on's interface is in English or Spanish, following Firefox.
 - 🕶️ **Works in private windows** once you allow it (see below).
 
 ## How it works
@@ -53,7 +55,7 @@ There are two parts:
 
 ## Requirements
 
-- Windows 10 or 11, 64-bit.
+- Windows 11, 64-bit (Windows 10 may work but hasn't been tested).
 - An NVIDIA graphics card with a recent driver (tested on an RTX 5070 Ti). About 2 GB of VRAM
   while captions are on.
 - Firefox 142 or newer.
@@ -90,7 +92,20 @@ it onto a Firefox window. It's signed by Mozilla, so Firefox keeps it installed 
 ### 3. Use it
 
 Open a video, click the captions button in the toolbar and switch on **Captions in this tab**, or
-press **Alt+Shift+C**. The first time takes a few seconds while the model loads.
+just press **Alt+Shift+C**. The first time takes a few seconds while the model loads.
+
+| Toolbar button | Meaning |
+|---|---|
+| <img src="extension/icons/off-dark.svg" width="20" alt="grey"> | Captions off in this tab (light or dark, following your Firefox theme). |
+| <img src="extension/icons/on.svg" width="20" alt="blue"> | Captions on in this tab. |
+
+Captions appear over the video, up to two lines: words still being worked out are dimmed, and turn
+white once confirmed. A finished line disappears 4 seconds after it ends. Captions follow the
+video in fullscreen, inside embedded players (iframes) and across reloads; if the page has several
+videos, they go on the one that's playing. They're on in one tab at a time: switching them on in
+another tab moves them there.
+
+To change the shortcut: `about:addons` → gear icon → **Manage Extension Shortcuts**.
 
 <details>
 <summary><b>Private windows</b></summary>
@@ -100,21 +115,33 @@ Firefox doesn't run add-ons in private windows unless you say so. Open `about:ad
 behave exactly the same: nothing is stored either way.
 </details>
 
-## Settings
+## The popup
 
-All of them are in the toolbar popup and apply at once.
+The screen at the top tells you what's going on, and the settings below apply at once (no save
+button). They're stored only in this Firefox profile.
 
 | Setting | What it does |
 |---|---|
-| **Language** | *Detect* recognises the language after ~2 s of speech. Picking it avoids mistakes in short lines. |
-| **Speed vs. accuracy** | *Fast* shows text sooner, *Accurate* makes fewer mistakes. *Balanced* is the default. |
-| **Text size / Position** | The line in the popup previews the size as you drag. |
-| **Model** | *Turbo* is recommended. *Full* (`large-v3`) is slower but better for some languages, e.g. Korean; install it with `scripts\setup.ps1 -LargeV3`. |
+| **Video language** | *Detect* recognises the language after ~2 s of speech. Picking *English*, *Spanish* or *Korean* avoids mistakes in short lines. |
+| **Speed or accuracy** | *Fast* shows text sooner, *Accurate* makes fewer mistakes. *Balanced* is the default. |
+| **Text size** | The line on the popup's screen previews the size as you drag. |
+| **Position** | *Bottom* or *Top* of the video. |
+| **Model** | *Turbo (recommended)*. *Full* (`large-v3`) is slower but better for Korean; install it first with `scripts\setup.ps1 -LargeV3`. |
 
-The popup also tells you whether the engine hears **only Firefox** or **the whole system**. When
-Windows doesn't allow capturing Firefox alone, other programs' sounds get transcribed too.
+What the screen can say:
 
-### Measured delay
+| Status | Meaning |
+|---|---|
+| **Captions off** / **On in another tab** | Nothing running here. |
+| **Starting the engine** → **Loading the model** | Normal start; a few seconds. |
+| **Listening to Firefox** | Working, hearing only Firefox. |
+| **Listening to the whole system** | Working, but Windows won't isolate Firefox, so other apps' sounds get transcribed too. |
+| Text on an orange-red bar | A problem: see [Troubleshooting](#troubleshooting). |
+
+## Speed
+
+In long stretches of speech, a line is closed as soon as a sentence ends, so text moves on without
+waiting for a pause.
 
 On an RTX 5070 Ti with the Turbo model ([details](docs/latencia.md)):
 
@@ -143,10 +170,13 @@ On an RTX 5070 Ti with the Turbo model ([details](docs/latencia.md)):
 
 | The popup says | Do this |
 |---|---|
-| **Engine not installed** | Run `Install.cmd`. If you moved the folder, run it again. |
+| **Engine not installed** | Run `Install.cmd` (the popup's **How to install the engine** link brings you here). If you moved the folder, run it again. |
 | **Restarting the engine** | It crashed and is being restarted. If it keeps happening, run `Install.cmd` again. |
-| **Model missing** | Run `Install.cmd` (or `scripts\setup.ps1 -LargeV3` if you picked the Full model). |
-| **Audio lost** | Turn captions off and on again. |
+| **Model missing: run Install.cmd** | Run `Install.cmd` (or `scripts\setup.ps1 -LargeV3` if you picked the Full model). |
+| **Audio lost: turn captions off and on** | The audio device changed or stopped. Do just that. |
+| **Invalid settings** / **Engine error** | Turn captions off and on. If it persists, run `Install.cmd` to repair the engine. |
+| **Couldn't load the model on the GPU** | Update the NVIDIA driver, close heavy GPU apps (games), then turn captions off and on. |
+| **Can't capture the PC's audio** | Check Windows has an output device enabled (speakers or headphones). |
 | **This page doesn't allow captions** | Firefox blocks add-ons on its own pages (`about:`, the add-ons store, PDF viewer). |
 | **Listening to the whole system** | Windows won't isolate Firefox's audio. It works, just not isolated. |
 | Nothing appears while the video plays | Make sure the video isn't muted: the engine transcribes what you can hear. |
