@@ -77,3 +77,33 @@ Qué hace cada cambio:
 Tiempo real con la voz limpia de la tabla de arriba: Rápido confirma en 0,57–0,6 s (antes
 0,33–0,58 s; en automático ahora detecta el idioma en cada pasada) con 0–3 % de errores. Queda
 algún «thank you» suelto inventado en el silencio final.
+
+## 2026-12-12: lo que se ve mientras se habla
+
+La prueba anterior solo miraba el texto final. El espectador lee también el provisional, y ahí
+estaban las «palabras random»: con voces de fondo, Whisper oía frases que nadie decía («we got some
+red wine») y las enseñaba hasta que el cierre de la frase las corregía. Nueva medida sobre las
+mismas 7 situaciones, en cada actualización del subtítulo: errores de lo mostrado y palabras
+inventadas (que no están en lo dicho cerca de ese momento).
+
+| Rápido | Final | En pantalla | Inventadas |
+|---|---|---|---|
+| 0.3.0 | 12,1 % | 40,5 % | 19,4 % |
+| Ahora | **10,7 %** | **13,9 %** | **5,2 %** |
+
+Equilibrado queda en 14,1 / 9,9 / 4,7 % y Preciso en 8,8 / 10,9 / 4,9 %.
+
+Cambios:
+
+- **Seguridad de Whisper:** se descartan las palabras con probabilidad menor de 0,3 y las frases
+  cuya media no llega a 0,7. Probado: 0,5 y 0,6 dejaban pasar más; con voz limpia no se pierde nada.
+- **Beam 5 en todas las pasadas** de Rápido y Equilibrado (antes beam 1 y beam 5 solo al cerrar).
+  Una pasada de 8 s tarda 0,18 s (0,27 s en «Detectar»), así que cabe de sobra.
+- Equilibrado con pasos de 0,8 s no mejoraba a Rápido y era más lento; se queda en 0,6 s.
+
+Probado y descartado: `hallucination_silence_threshold`, `no_repeat_ngram_size` y un VAD más
+estricto (apenas cambian nada), y mostrar solo lo confirmado (algo menos de basura, pero más
+retraso).
+
+Tiempo real con voz limpia: Rápido saca el texto en 0,75–0,8 s y confirma en 0,67–0,69 s, con 0 %
+de errores (antes se colaba un «thank you» al final).

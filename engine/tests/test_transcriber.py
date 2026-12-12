@@ -75,3 +75,19 @@ def test_auto_only_chooses_english_or_spanish():
 def test_language_has_inertia(probabilities, switch_p, expected):
     transcriber = stub(probabilities)
     assert transcriber.transcribe(AUDIO, None, 1, "", current="en", switch_p=switch_p)[1] == expected
+
+
+class _W:
+    def __init__(self, word, probability):
+        self.word, self.probability, self.start, self.end = word, probability, 0.0, 0.1
+
+
+@pytest.mark.parametrize("probabilities, kept", [
+    ((0.9, 0.95, 0.9), 3),     # frase clara
+    ((0.98, 0.2, 0.98), 2),    # una palabra dudosa se quita
+    ((0.5, 0.4, 0.6), 0),      # voces de fondo: toda la frase es dudosa
+])
+def test_low_confidence_words_and_sentences_are_dropped(probabilities, kept):
+    from livecaptions.transcriber import confident_words
+    words = [_W(f" w{i}", p) for i, p in enumerate(probabilities)]
+    assert len(confident_words(words)) == kept

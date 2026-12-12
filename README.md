@@ -147,13 +147,14 @@ On an RTX 5070 Ti with the Turbo model ([details](docs/latencia.md)):
 
 | Preset | First text | Text confirmed (median) |
 |---|---|---|
-| Fast | ~0.7–0.8 s | ~0.6 s after each word |
-| Balanced | ~0.9 s | ~0.8–0.9 s |
-| Accurate | ~1.1 s | ~1.5 s |
+| Fast | ~0.8 s | ~0.7 s after each word |
+| Balanced | ~0.9–1.0 s | ~0.9–1.1 s |
+| Accurate | ~1.2–1.3 s | ~1.5 s |
 
 With loud music, background voices and explosions, *Fast* made the fewest mistakes of the three
 in our tests: each line is rewritten with a careful pass as it closes, and lines that repeat an
-earlier one or loop on themselves are dropped.
+earlier one or loop on themselves are dropped. Words and lines Whisper itself is unsure of are
+never shown: with background voices it otherwise "hears" phrases nobody said.
 
 ## Privacy and security
 

@@ -16,9 +16,11 @@ class Preset:
     final_beam: int = 0
 
 
+# Beam 5 en cada pasada: con ruido, el beam 1 enseñaba palabras inventadas mientras se hablaba.
+# En una RTX 5070 Ti una pasada de 8 s con beam 5 tarda unos 0,18 s (0,27 s en «Detectar»).
 PRESETS = {
-    "fast": Preset(step_s=0.4, beam_size=1, final_beam=5),
-    "balanced": Preset(step_s=0.6, beam_size=1, final_beam=5),
+    "fast": Preset(step_s=0.4, beam_size=5, final_beam=5),
+    "balanced": Preset(step_s=0.6, beam_size=5, final_beam=5),
     "accurate": Preset(step_s=1.0, beam_size=5),
 }
 MODELS = ("large-v3-turbo", "large-v3")

@@ -43,6 +43,18 @@ def keep_segment(text: str, no_speech_prob: float, avg_logprob: float,
     return not any(phrase in lowered for phrase in _HALLUCINATIONS)
 
 
+# Con voces de fondo o ruido, Whisper «oye» frases que nadie dice, pero con poca seguridad: se
+# descartan las palabras por debajo de MIN_WORD_P y las frases cuya media no llega a MIN_SEGMENT_P.
+MIN_WORD_P = 0.3
+MIN_SEGMENT_P = 0.7
+
+
+def confident_words(words) -> list:
+    if not words or sum(w.probability for w in words) / len(words) < MIN_SEGMENT_P:
+        return []
+    return [w for w in words if w.probability >= MIN_WORD_P]
+
+
 @dataclass(frozen=True)
 class Word:
     start: float
@@ -89,5 +101,5 @@ class Transcriber:
         )
         words = [Word(w.start, w.end, w.word) for s in segments
                  if keep_segment(s.text, s.no_speech_prob, s.avg_logprob, s.compression_ratio)
-                 for w in s.words or ()]
+                 for w in confident_words(s.words)]
         return words, info.language
