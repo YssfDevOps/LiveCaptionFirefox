@@ -13,6 +13,11 @@ dependencies = [
     "psutil==7.2.2",
     "numpy==2.5.5",
     "scipy==1.18.1",
+    # Separador de voz en la GPU (la 1.23 es la última para CUDA 12, la de ctranslate2).
+    "onnxruntime-gpu==1.23.2",
+    "nvidia-cuda-runtime-cu12==12.9.79",
+    "nvidia-cufft-cu12==11.4.1.4",
+    "nvidia-curand-cu12==10.3.10.19",
 ]
 
 [dependency-groups]
@@ -21,6 +26,8 @@ dev = ["pytest==9.2.0"]
 [tool.uv]
 package = false
 environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+# faster-whisper pide onnxruntime (CPU) y pisaría a onnxruntime-gpu, que trae el mismo paquete.
+override-dependencies = ["onnxruntime; sys_platform == 'never'"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

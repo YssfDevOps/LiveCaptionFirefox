@@ -10,6 +10,7 @@ from faster_whisper.vad import VadOptions, get_speech_timestamps
 
 from .agreement import LocalAgreement
 from .config import SAMPLE_RATE, Preset
+from .separation import VoiceTrack
 from .transcriber import Word
 
 END_SILENCE_S = 0.5
@@ -29,6 +30,11 @@ _PROMPT_CHARS = 200
 _WORDS = re.compile(r"\w+")
 _SENTENCE_END = (".", "?", "!", "。", "？", "！", "…")
 SENTENCE_MIN_S = 4.0  # una frase corta ya la cierra la pausa que la sigue
+
+# Con separador de voz, el detector de voz escucha la voz separada. Whisper solo la recibe cuando,
+# sin separar, el detector apenas oye voz (música tapándola): con voces de fondo, que el separador
+# deja pasar, y con poco ruido, el audio original da mejor texto.
+UNHEARD = 0.5  # fracción de la frase que debe oírse sin separar para no usar la voz separada
 
 _VAD = VadOptions(min_speech_duration_ms=250, speech_pad_ms=0,
                   min_silence_duration_ms=int(END_SILENCE_S * 1000))
@@ -74,9 +80,17 @@ def _join(words: list[Word]) -> str:
     return "".join(w.text for w in words).strip()
 
 
+def _unheard(original: np.ndarray) -> bool:
+    """Sin separar, el detector de voz apenas oye nada: la música tapa la voz."""
+    heard = sum(e - s for s, e in detect_speech(original))
+    return heard < UNHEARD * len(original)
+
+
 class CaptionStream:
-    def __init__(self, transcriber, preset: Preset, language: str | None, clock=time.monotonic):
+    def __init__(self, transcriber, preset: Preset, language: str | None, clock=time.monotonic,
+                 separator=None):
         self._transcriber = transcriber
+        self._voice = VoiceTrack(separator) if separator is not None else None
         self._preset = preset
         self._fixed_language = language
         self._clock = clock
@@ -140,12 +154,13 @@ class CaptionStream:
             return self._finish()
         if not len(audio):
             return None
+        voice = self._voice.update(audio, base) if self._voice is not None else audio
         if idle > 0.1:
             # En silencio WASAPI no entrega datos: el tiempo sin datos cuenta como silencio.
             quiet = np.zeros(int(min(idle, 2 * END_SILENCE_S) * SAMPLE_RATE), np.float32)
             audio = np.concatenate([audio, quiet])
-
-        speech = detect_speech(audio)
+            voice = np.concatenate([voice, quiet])
+        speech = detect_speech(voice)
         if not speech:
             self._discard_before(base + len(audio) - _ONSET)
             return self._finish() if self._shown else None
@@ -156,6 +171,8 @@ class CaptionStream:
         if not self._shown:
             self._discard_before(base + first)
         utterance = audio[first:last]
+        if self._voice is not None and _unheard(utterance):
+            utterance = voice[first:last]
         fresh, partial = self._transcribe(utterance, base + first, (end - start) / SAMPLE_RATE)
         self._committed += fresh
 

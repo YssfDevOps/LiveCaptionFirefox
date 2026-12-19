@@ -17,6 +17,7 @@ test('motor caído: reintentando', () => {
   assert.equal(describe({ ...base, problem: 'engine' }, 7).text, 'statusRestarting');
 });
 test('escuchando Firefox o todo el sistema', () => {
+  assert.equal(describe({ ...base, engine: { state: 'listening', source: 'tab' } }, 7).text, 'statusTab');
   assert.equal(describe({ ...base, engine: { state: 'listening', source: 'firefox' } }, 7).text, 'statusFirefox');
   assert.equal(describe({ ...base, engine: { state: 'listening', source: 'system' } }, 7).text, 'statusSystem');
 });
@@ -41,7 +42,8 @@ test('cada texto existe en inglés y en español', () => {
     [{ ...base, activeTab: null }], [{ ...base, activeTab: 3 }], [{ ...base, problem: 'engine' }],
     [{ ...base, engine: { state: 'error' } }],
     ...['model_missing', 'gpu', 'capture', 'audio_lost', 'settings'].map((code) => [{ ...base, engine: { state: 'error', code } }]), [{ ...base, engine: { state: 'listening', source: 'system' } }],
-    [{ ...base, engine: { state: 'listening', source: 'firefox' } }], [{ ...base, engine: { state: 'loading' } }], [base],
+    [{ ...base, engine: { state: 'listening', source: 'firefox' } }], [{ ...base, engine: { state: 'listening', source: 'tab' } }],
+    [{ ...base, engine: { state: 'loading' } }], [base],
   ];
   for (const [state] of states) {
     const status = describe(state, 7);

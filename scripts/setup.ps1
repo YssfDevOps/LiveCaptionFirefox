@@ -47,7 +47,7 @@ Write-Step 'Libraries (about 1.5 GB the first time)'
 uv sync --locked --project $engine --python $python
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
-Write-Step 'Speech model (1.6 GB the first time)'
+Write-Step 'Speech and voice separation models (1.7 GB the first time)'
 foreach ($model in $manifest.models) {
     if ($model.optional -and -not $LargeV3) { continue }
     $dir = Join-Path $engine "models\$($model.name)"
@@ -60,7 +60,7 @@ foreach ($model in $manifest.models) {
         }
         $partial = "$target.partial"
         Write-Host "Downloading $($model.name)/$($file.Name)"
-        curl.exe --fail --location --silent --show-error --output $partial "$($model.source)/resolve/$($model.revision)/$($file.Name)"
+        curl.exe --fail --location --silent --show-error --output $partial "$($model.source)/resolve/$($model.revision)/$($model.folder)$($file.Name)"
         if ($LASTEXITCODE -ne 0) { exit 1 }
         if ((Get-FileHash $partial -Algorithm SHA256).Hash -ne $file.Value) {
             Remove-Item $partial -Force
@@ -79,7 +79,7 @@ Set-Item -Path $registry -Value (Join-Path $engine 'live_captions.json')
 Write-Step 'First model load (can take a few minutes, only this time)'
 # Windows revisa cada librería nueva la primera vez; mejor ahora que al ver el primer vídeo.
 $env:PYTHONUTF8 = '1'
-& (Join-Path $engine '.venv\Scripts\python.exe') -c "import sys; sys.path.insert(0, r'$engine'); from livecaptions.transcriber import Transcriber; Transcriber('large-v3-turbo')"
+& (Join-Path $engine '.venv\Scripts\python.exe') -c "import sys; sys.path.insert(0, r'$engine'); from livecaptions.transcriber import Transcriber; Transcriber('large-v3-turbo'); from livecaptions.separation import Separator; Separator()"
 if ($LASTEXITCODE -ne 0) {
     Write-Host 'The model could not be loaded on the graphics card.' -ForegroundColor Yellow
     exit 1

@@ -1,4 +1,7 @@
-"""Captura WASAPI. El audio solo existe en la cola en memoria de Capture."""
+"""Captura del audio: la del vídeo que manda el add-on (TabCapture) o la de WASAPI (Capture).
+El audio solo existe en sus colas en memoria."""
+import base64
+import binascii
 import threading
 from typing import Literal
 
@@ -138,3 +141,43 @@ class Capture:
 
 def open_capture(pid: int | None) -> Capture:
     return Capture(pid)
+
+
+_RATES = range(8000, 192001)
+
+
+class TabCapture:
+    """Audio del <video> subtitulado, que el add-on envía en mensajes: no se oye nada más."""
+
+    source = "tab"
+
+    def __init__(self):
+        self._pending: list[np.ndarray] = []
+        self._lock = threading.Lock()
+        self._rate = None
+        self._adapt = self._resampler = None
+
+    def push(self, data: str, rate: int) -> None:
+        """data: PCM mono de 16 bits en base64, a `rate` Hz."""
+        if not isinstance(data, str) or rate not in _RATES:
+            return
+        try:
+            pcm = np.frombuffer(base64.b64decode(data, validate=True), np.int16)
+        except (binascii.Error, ValueError):
+            return
+        if rate != self._rate:  # otro vídeo u otra tarjeta de sonido
+            self._rate, self._adapt, self._resampler = rate, to_stereo48k(rate, 1), Resampler()
+        audio = self._resampler.process(self._adapt((pcm / 32768).astype(np.float32).tobytes()))
+        with self._lock:
+            self._pending.append(audio)
+            while sum(map(len, self._pending)) > _MAX_PENDING:
+                self._pending.pop(0)
+
+    def read(self) -> np.ndarray:
+        with self._lock:
+            pending, self._pending = self._pending, []
+        return np.concatenate(pending) if pending else np.empty(0, np.float32)
+
+    def close(self) -> None:
+        with self._lock:
+            self._pending.clear()

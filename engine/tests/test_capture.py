@@ -116,8 +116,8 @@ s.write(data.tobytes())
 
 @pytest.mark.hardware
 def test_captures_only_the_target_process():
-    player = subprocess.Popen([sys.executable, "-c", TONE], stdout=subprocess.PIPE)
-    silent = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    player = subprocess.Popen([sys.executable, "-c", TONE], stdout=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW)
+    silent = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], creationflags=subprocess.CREATE_NO_WINDOW)
     captures = []
     try:
         player.stdout.readline()
@@ -138,7 +138,7 @@ def test_captures_only_the_target_process():
 
 @pytest.mark.hardware
 def test_system_capture_hears_the_default_device():
-    player = subprocess.Popen([sys.executable, "-c", TONE], stdout=subprocess.PIPE)
+    player = subprocess.Popen([sys.executable, "-c", TONE], stdout=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW)
     try:
         player.stdout.readline()
         c = capture.open_capture(None)
@@ -148,3 +148,25 @@ def test_system_capture_hears_the_default_device():
         assert c.source == "system" and len(heard) > 16000
     finally:
         player.kill()
+
+
+def test_tab_audio_is_resampled_to_16k():
+    import base64
+    from livecaptions.capture import TabCapture
+    tab = TabCapture()
+    rate = 44100
+    tone = (np.sin(2 * np.pi * 440 * np.arange(rate) / rate) * 16000).astype(np.int16)
+    for chunk in np.array_split(tone, 10):
+        tab.push(base64.b64encode(chunk.tobytes()).decode(), rate)
+    audio = tab.read()
+    assert abs(len(audio) - 16000) < 50
+    assert 0.4 < np.abs(audio[2000:-2000]).max() < 0.55
+    assert len(tab.read()) == 0
+
+
+@pytest.mark.parametrize("data, rate", [("no es base64!", 48000), ("AAA=", 1000), (None, 48000)])
+def test_bad_tab_audio_is_ignored(data, rate):
+    from livecaptions.capture import TabCapture
+    tab = TabCapture()
+    tab.push(data, rate)
+    assert len(tab.read()) == 0

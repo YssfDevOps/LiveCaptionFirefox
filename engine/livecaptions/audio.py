@@ -31,7 +31,8 @@ def to_stereo48k(rate: int, channels: int) -> Callable[[bytes], bytes]:
 
     def adapt(data: bytes) -> bytes:
         nonlocal position, last
-        mono = np.frombuffer(data, np.float32).reshape(-1, channels).mean(axis=1)
+        mono = np.frombuffer(data, np.float32)
+        mono = mono[:len(mono) // channels * channels].reshape(-1, channels).mean(axis=1)
         if not len(mono):
             return b""
         if rate != 48000:

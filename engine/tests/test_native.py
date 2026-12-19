@@ -37,6 +37,12 @@ class FakeSession:
     def close(self):
         self.closed = True
 
+    def push(self, data, rate):
+        self.__dict__.setdefault("pushed", []).append((data, rate))
+
+    def mute(self, muted):
+        self.muted = muted
+
 
 @pytest.fixture(autouse=True)
 def reset():
@@ -72,7 +78,7 @@ def test_ready_first_then_session_output():
     assert out[1]["state"] == "listening"
     assert FakeSession.instances[0].firefox_pid == 1234
     assert FakeSession.instances[0].settings == {"language": None, "preset": "balanced",
-                                                 "model": "large-v3-turbo"}
+                                                 "model": "large-v3-turbo", "source": "process"}
 
 
 def test_firefox_closing_stdin_stops_the_session():
@@ -119,3 +125,18 @@ def test_emit_from_other_threads_is_not_interleaved():
 def test_korean_from_an_old_add_on_means_detect():
     from livecaptions.native import _settings
     assert _settings({"language": "ko", "preset": "fast", "model": "large-v3-turbo"})["language"] is None
+
+
+def test_audio_and_mute_reach_the_session():
+    run(frames({"type": "start", "language": "auto", "preset": "fast", "model": "large-v3-turbo",
+                   "source": "tab"},
+                  {"type": "audio", "data": "AAA=", "rate": 48000}, {"type": "mute", "muted": True}))
+    session = FakeSession.instances[0]
+    assert session.settings["source"] == "tab"
+    assert session.pushed == [("AAA=", 48000)]
+    assert session.muted is True
+
+
+def test_without_source_the_engine_captures_firefox():
+    from livecaptions.native import _settings
+    assert _settings({"language": "en", "preset": "fast", "model": "large-v3-turbo"})["source"] == "process"

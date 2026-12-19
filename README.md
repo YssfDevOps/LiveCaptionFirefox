@@ -27,11 +27,15 @@
 ## Why
 
 Streaming sites, lectures, old films, a stream in a language you're learning: plenty of video has
-no subtitles. Live Captions listens to what Firefox is playing, transcribes it with
+no subtitles. Live Captions listens to the video you switch it on for, transcribes it with
 [Whisper](https://github.com/openai/whisper) on your graphics card and draws the text over the
 video, fullscreen included.
 
 - ⚡ **Fast:** the first words show up in under a second; confirmed text in about one.
+- 🎯 **Only that video:** other tabs, other windows and other apps aren't transcribed, even if
+  they're playing at the same time.
+- 🎬 **Loud scenes:** music and effects are separated from the voices before transcribing, so
+  quiet dialogue under a soundtrack still gets captioned.
 - 🔒 **Private:** audio stays in memory. Nothing is written to disk, nothing goes online.
 - 🪶 **Light:** the add-on only touches the tab you switch it on in. Off, it costs nothing. The
   engine starts when you need it and closes 5 minutes after you stop, freeing the GPU.
@@ -43,15 +47,15 @@ video, fullscreen included.
 ## How it works
 
 ```
- Firefox tab ──audio──▶ engine (your PC, GPU) ──text──▶ add-on ──▶ captions over the video
+ video ──audio──▶ add-on ──▶ engine (your PC, GPU) ──text──▶ add-on ──▶ captions over the video
 ```
 
 There are two parts:
 
 | Part | What it does |
 |---|---|
-| **Engine** (`engine/`) | Captures Firefox's audio (only Firefox's, when Windows allows it), runs Whisper `large-v3-turbo` on the GPU. Firefox starts it on demand through [native messaging](https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/Native_messaging): no network port, no token, and only this add-on can talk to it. |
-| **Add-on** (`extension/`) | The button, the settings and the overlay on top of the video. |
+| **Engine** (`engine/`) | Separates the voices from music and effects ([MDX-Net](https://github.com/Anjok07/ultimatevocalremovergui) `Kim_Vocal_2`), runs Whisper `large-v3-turbo` on the GPU. Firefox starts it on demand through [native messaging](https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/Native_messaging): no network port, no token, and only this add-on can talk to it. |
+| **Add-on** (`extension/`) | The button, the settings and the overlay on top of the video. It hands the engine the sound of the captioned video only. Videos that don't allow that (DRM, like Netflix, or served from another site without permission) fall back to Firefox's audio: then captions pause while another tab is playing sound. |
 
 ## Requirements
 
@@ -59,7 +63,7 @@ There are two parts:
 - An NVIDIA graphics card with a recent driver (tested on an RTX 5070 Ti). About 2 GB of VRAM
   while captions are on.
 - Firefox 142 or newer.
-- About 3 GB of disk space (6 GB with the optional full model).
+- About 5 GB of disk space (8 GB with the optional full model).
 
 ## Install
 
@@ -73,12 +77,12 @@ There are two parts:
 That's it. The installer:
 
 - installs [uv](https://docs.astral.sh/uv/) with `winget` if you don't have it (it asks first);
-- downloads a private copy of Python, the pinned libraries and the Whisper model, checking every
+- downloads a private copy of Python, the pinned libraries, the Whisper model and the voice separator, checking every
   file against the SHA-256 in [`third-party.json`](third-party.json);
 - tells Firefox where the engine is (one registry key under `HKEY_CURRENT_USER`; no admin needed);
 - loads the model once, so Windows' security scan happens now and not on your first video.
 
-The first run takes a few minutes and downloads about 3 GB. This is the only time the project
+The first run takes a few minutes and downloads about 3.5 GB. This is the only time the project
 uses the internet.
 
 ### 2. Install the add-on
@@ -134,7 +138,8 @@ What the screen can say:
 |---|---|
 | **Captions off** / **On in another tab** | Nothing running here. |
 | **Starting the engine** → **Loading the model** | Normal start; a few seconds. |
-| **Listening to Firefox** | Working, hearing only Firefox. |
+| **Listening to this video** | Working, hearing only this video. |
+| **Listening to Firefox** | This video doesn't let the add-on hear it, so the engine hears all of Firefox. Captions pause while another tab plays sound. |
 | **Listening to the whole system** | Working, but Windows won't isolate Firefox, so other apps' sounds get transcribed too. |
 | Text on an orange-red bar | A problem: see [Troubleshooting](#troubleshooting). |
 
@@ -155,6 +160,10 @@ With loud music, background voices and explosions, *Fast* made the fewest mistak
 in our tests: each line is rewritten with a careful pass as it closes, and lines that repeat an
 earlier one or loop on themselves are dropped. Words and lines Whisper itself is unsure of are
 never shown: with background voices it otherwise "hears" phrases nobody said.
+
+When music drowns the dialogue, the voices are first separated from the soundtrack: in our
+loud-music test that halved the mistakes (from 96 % to 46 % of words wrong) without changing
+anything in quieter scenes. Speech buried far under the music still comes out patchy.
 
 ## Privacy and security
 
@@ -184,6 +193,7 @@ never shown: with background voices it otherwise "hears" phrases nobody said.
 | **Can't capture the PC's audio** | Check Windows has an output device enabled (speakers or headphones). |
 | **This page doesn't allow captions** | Firefox blocks add-ons on its own pages (`about:`, the add-ons store, PDF viewer). |
 | **Listening to the whole system** | Windows won't isolate Firefox's audio. It works, just not isolated. |
+| **Listening to Firefox** and captions stop | Another tab is playing sound. Pause it, or mute that tab. |
 | Nothing appears while the video plays | Make sure the video isn't muted: the engine transcribes what you can hear. |
 
 ## Uninstall
@@ -268,5 +278,5 @@ Original design notes (Spanish): [03-live-captions-firefox.md](03-live-captions-
 
 ## License
 
-Project code: [Apache-2.0](LICENSE). Whisper models: MIT. NVIDIA CUDA libraries: NVIDIA's
+Project code: [Apache-2.0](LICENSE). Whisper models and the Kim_Vocal_2 voice separator: MIT. ONNX Runtime: MIT. NVIDIA CUDA libraries: NVIDIA's
 proprietary license; they're downloaded from PyPI onto your machine and never redistributed.

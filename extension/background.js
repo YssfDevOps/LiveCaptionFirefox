@@ -2,7 +2,7 @@ import { initialState, reduce } from './lib/protocol.js';
 import { loadSettings } from './lib/settings.js';
 
 const HOST = 'live_captions';
-const SCRIPTS = ['lib/layout.js', 'content.js'];
+const SCRIPTS = ['lib/layout.js', 'lib/tap.js', 'content.js'];
 const ICON_ON = { path: 'icons/on.svg' };
 
 let port = null;
@@ -69,8 +69,8 @@ function updateIcons(previousTab) {
 }
 
 function publicState() {
-  const { activeTab, problem, engine, connection, settings, frames, captionFrame } = state;
-  return { activeTab, problem, engine, connection, settings, frames, captionFrame };
+  const { activeTab, problem, engine, connection, settings, frames, captionFrame, audio } = state;
+  return { activeTab, problem, engine, connection, settings, frames, captionFrame, audio };
 }
 
 // El script de los subtítulos solo entra en la pestaña donde se activan, nunca en las demás.
@@ -95,10 +95,32 @@ async function toggle(tabId) {
   }
   activeOrigin = originOf(tab.url);
   dispatch({ type: 'enable', tabId });
+  checkAudible().catch(() => {});
+}
+
+// Solo pasa al motor el audio del frame que subtitula, en la pestaña activa.
+function forwardAudio(message, sender) {
+  if (sender.tab?.id !== state.activeTab || sender.frameId !== state.captionFrame) return;
+  if (state.audio !== 'tab' || state.connection !== 'ready' || !port) return;
+  if (typeof message.data !== 'string' || !Number.isInteger(message.rate)) return;
+  port.postMessage({ type: 'audio', rate: message.rate, data: message.data });
+}
+
+async function checkAudible() {
+  const tabs = await browser.tabs.query({ audible: true });
+  dispatch({ type: 'audible', other: tabs.some((tab) => tab.id !== state.activeTab) });
 }
 
 browser.runtime.onMessage.addListener((message, sender) => {
   if (sender.id !== browser.runtime.id) return undefined;
+  if (message.type === 'audio') {
+    forwardAudio(message, sender);
+    return undefined;
+  }
+  if (sender.tab && message.type === 'tabAudio') {
+    dispatch({ type: 'tabAudio', tabId: sender.tab.id, frameId: sender.frameId });
+    return undefined;
+  }
   if (message.type === 'getState') return Promise.resolve(publicState());
   if (message.type === 'toggle') return toggle(message.tabId).then(publicState);
   if (sender.tab && message.type === 'frameScore' && Number.isFinite(message.score)) {
@@ -119,9 +141,13 @@ browser.storage.onChanged.addListener((changes, area) => {
   }
 });
 
-browser.tabs.onRemoved.addListener((tabId) => dispatch({ type: 'tabClosed', tabId }));
+browser.tabs.onRemoved.addListener((tabId) => {
+  dispatch({ type: 'tabClosed', tabId });
+  checkAudible().catch(() => {});
+});
 
 browser.tabs.onUpdated.addListener((tabId, change) => {
+  if ('audible' in change && state.activeTab !== null) checkAudible().catch(() => {});
   if (tabId !== state.activeTab) return;
   if (change.status === 'loading') dispatch({ type: 'pageLoading', tabId });
   // Cambiar de vídeo dentro del mismo sitio no apaga los subtítulos; salir del sitio sí.

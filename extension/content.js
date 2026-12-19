@@ -5,6 +5,10 @@
   globalThis.__liveCaptions = true;
 
   const { pickVideo, videoScore, overlayBox } = globalThis.LiveCaptionsLayout;
+  const tap = globalThis.LiveCaptionsTap.createTap({
+    send: ({ rate, data }) => browser.runtime.sendMessage({ type: 'audio', rate, data }).catch(() => {}),
+    unavailable: (reason) => browser.runtime.sendMessage({ type: 'tabAudio', reason }).catch(() => {}),
+  });
   const FINAL_LINGER_MS = 4000;
   const NEW_VIDEO_POLL_MS = 2000; // por si la página añade un vídeo sin moverse nada
 
@@ -18,6 +22,7 @@
   let frame = 0;
   let watched = null;
   let reportedScore = -1;
+  let capturing = false; // el background elige un solo frame para sacar el audio
   const resizes = new ResizeObserver(() => schedule());
 
   const STYLE = `
@@ -80,6 +85,7 @@
       watched = videos[index] || null;
       if (watched) resizes.observe(watched);
     }
+    updateTap();
     if (!host) return;
     box.hidden = index < 0;
     if (index < 0) return;
@@ -89,6 +95,12 @@
     box.style.top = layout.top === undefined ? '' : `${layout.top}px`;
     box.style.bottom = layout.bottom === undefined ? '' : `${layout.bottom}px`;
     box.style.fontSize = `${layout.fontPx}px`;
+  }
+
+  // El audio se saca del vídeo vigilado en cuanto suena; si cambia de vídeo, del nuevo.
+  function updateTap() {
+    if (!capturing || !watched) tap.detach();
+    else if (!watched.paused) tap.attach(watched);
   }
 
   function onFullscreen() {
@@ -165,6 +177,8 @@
     if (!settings) return;
     settings = null;
     reportedScore = -1;
+    capturing = false;
+    tap.detach();
     clear();
     clearInterval(pollTimer);
     cancelAnimationFrame(frame);
@@ -181,6 +195,10 @@
     if (message.type === 'settings') activate(message.settings);
     else if (message.type === 'caption') showCaption(message);
     else if (message.type === 'clear') clear();
+    else if (message.type === 'capture') {
+      capturing = Boolean(message.on) && settings !== null;
+      updateTap();
+    }
     else if (message.type === 'hide') deactivate();
   });
 })();

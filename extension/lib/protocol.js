@@ -18,6 +18,10 @@ export function initialState(settings) {
     engine: { state: 'stopped', source: '', message: '' },
     frames: {}, // frameId -> puntuación de su mejor vídeo, en la pestaña activa
     captionFrame: null, // frame que dibuja los subtítulos; null = todos hasta saberlo
+    // De dónde saca el motor el audio: 'tab' = solo el <video> subtitulado (lo manda el content
+    // script); 'process' = todo lo que suena en Firefox, si el vídeo no deja (DRM, otro dominio).
+    audio: 'tab',
+    otherAudible: false, // suena otra pestaña: con 'process' se mezclaría en los subtítulos
   };
 }
 
@@ -29,8 +33,26 @@ function bestFrame(frames) {
   return best === null ? null : Number(best);
 }
 
-function startMessage(settings) {
-  return { type: 'start', language: settings.language, preset: settings.preset, model: settings.model };
+function startMessage(settings, audio = 'tab') {
+  return { type: 'start', language: settings.language, preset: settings.preset, model: settings.model,
+    source: audio };
+}
+
+// Tras arrancar el motor: con la captura de Firefox, silenciar si ya suena otra pestaña.
+function startMessages(state) {
+  const send = [startMessage(state.settings, state.audio)];
+  if (state.audio === 'process' && state.otherAudible) send.push({ type: 'mute', muted: true });
+  return send;
+}
+
+function captureMessages(state, previous) {
+  if (state.captionFrame === previous) return [];
+  const out = [];
+  if (previous !== null) out.push({ tabId: state.activeTab, frameId: previous, message: { type: 'capture', on: false } });
+  if (state.captionFrame !== null) {
+    out.push({ tabId: state.activeTab, frameId: state.captionFrame, message: { type: 'capture', on: true } });
+  }
+  return out;
 }
 
 const STOPPED = { state: 'stopped', source: '', message: '' };
@@ -64,11 +86,12 @@ export function reduce(state, event) {
         toTab.push({ tabId: state.activeTab, message: { type: 'hide' } });
       }
       toTab.push({ tabId: event.tabId, message: { type: 'settings', settings: state.settings } });
-      const send = state.connection === 'ready' && state.activeTab === null ? [startMessage(state.settings)] : [];
       const problem = state.problem === 'install' ? 'install' : null;
+      const restart = state.connection === 'ready' && (state.activeTab === null || state.audio !== 'tab');
       const { state: next, connect } = connectIfNeeded({
-        ...state, activeTab: event.tabId, frames: {}, captionFrame: null, problem,
+        ...state, activeTab: event.tabId, frames: {}, captionFrame: null, problem, audio: 'tab',
       });
+      const send = restart ? startMessages(next) : [];
       return r(next, { toTab, send, connect });
     }
     case 'disable':
@@ -103,7 +126,7 @@ export function reduce(state, event) {
       const next = { ...state, settings: event.settings };
       if (state.activeTab === null) return r(next);
       return r(next, {
-        send: restart && state.connection === 'ready' ? [startMessage(event.settings)] : [],
+        send: restart && state.connection === 'ready' ? startMessages(next) : [],
         toTab: [{ tabId: state.activeTab, message: { type: 'settings', settings: event.settings } }],
       });
     }
@@ -119,7 +142,8 @@ export function reduce(state, event) {
       const toTab = state.captionFrame !== null && captionFrame !== state.captionFrame
         ? [{ tabId: state.activeTab, frameId: state.captionFrame, message: { type: 'clear' } }]
         : [];
-      return r({ ...state, frames, captionFrame }, { toTab });
+      const next = { ...state, frames, captionFrame };
+      return r(next, { toTab: [...toTab, ...captureMessages(next, state.captionFrame)] });
     }
     case 'pageLoading':
       if (event.tabId !== state.activeTab) return r(state);
@@ -128,7 +152,22 @@ export function reduce(state, event) {
       if (event.tabId !== state.activeTab || !(event.frameId in state.frames)) return r(state);
       const frames = { ...state.frames };
       delete frames[event.frameId];
-      return r({ ...state, frames, captionFrame: bestFrame(frames) });
+      const next = { ...state, frames, captionFrame: bestFrame(frames) };
+      return r(next, { toTab: captureMessages(next, state.captionFrame).filter((m) => m.frameId !== event.frameId) });
+    }
+    case 'tabAudio': {
+      // El vídeo no deja sacar su audio (DRM, otro dominio): el motor captura Firefox.
+      if (event.tabId !== state.activeTab || event.frameId !== state.captionFrame || state.audio !== 'tab') {
+        return r(state);
+      }
+      const next = { ...state, audio: 'process' };
+      return r(next, { send: state.connection === 'ready' ? startMessages(next) : [] });
+    }
+    case 'audible': {
+      const next = { ...state, otherAudible: event.other };
+      const send = state.audio === 'process' && state.connection === 'ready' && event.other !== state.otherAudible
+        ? [{ type: 'mute', muted: event.other }] : [];
+      return r(next, { send });
     }
     case 'message':
       return onEngineMessage(state, event.data);
@@ -141,7 +180,7 @@ function onEngineMessage(state, data) {
   const r = (next, extra) => result(state, next, extra);
   if (data.type === 'ready') {
     const next = { ...state, connection: 'ready', attempt: 0, problem: null };
-    return r(next, { send: state.activeTab === null ? [] : [startMessage(state.settings)] });
+    return r(next, { send: state.activeTab === null ? [] : startMessages(state) });
   }
   const target = state.captionFrame === null ? {} : { frameId: state.captionFrame };
   const toTab = state.activeTab === null ? [] : [{ tabId: state.activeTab, ...target, message: data }];

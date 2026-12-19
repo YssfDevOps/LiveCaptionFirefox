@@ -24,18 +24,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function readRegistry() {
   try {
-    return execFileSync('reg', ['query', KEY, '/ve'], { encoding: 'utf8' }).match(/REG_SZ\s+(.+)/)[1].trim();
+    return execFileSync('reg', ['query', KEY, '/ve'], { encoding: 'utf8', windowsHide: true }).match(/REG_SZ\s+(.+)/)[1].trim();
   } catch {
     return null;
   }
 }
 function writeRegistry(value) {
-  if (value === null) execFileSync('reg', ['delete', KEY, '/f'], { stdio: 'ignore' });
-  else execFileSync('reg', ['add', KEY, '/ve', '/d', value, '/f'], { stdio: 'ignore' });
+  if (value === null) execFileSync('reg', ['delete', KEY, '/f'], { stdio: 'ignore', windowsHide: true });
+  else execFileSync('reg', ['add', KEY, '/ve', '/d', value, '/f'], { stdio: 'ignore', windowsHide: true });
 }
 
 // Motor falso: Firefox lanza fake-host.cmd, que conecta aquí.
-const engine = { socket: null, starts: 0, launches: 0 };
+const engine = { socket: null, starts: 0, launches: 0, sources: [], audio: 0, loud: 0, mutes: [] };
 const tcp = createTcpServer((socket) => {
   socket.on('error', () => {}); // el host falso muere cuando Firefox lo cierra
   engine.socket = socket;
@@ -47,8 +47,17 @@ const tcp = createTcpServer((socket) => {
     while ((end = buffer.indexOf('\n')) >= 0) {
       const message = JSON.parse(buffer.slice(0, end));
       buffer = buffer.slice(end + 1);
+      if (message.type === 'audio') {
+        engine.audio += 1;
+        const pcm = Buffer.from(message.data, 'base64');
+        for (let i = 0; i + 1 < pcm.length; i += 2) {
+          if (Math.abs(pcm.readInt16LE(i)) > 1000) { engine.loud += 1; break; }
+        }
+      }
+      if (message.type === 'mute') engine.mutes.push(message.muted);
       if (message.type === 'start') {
         engine.starts += 1;
+        engine.sources.push(message.source);
         send({ type: 'status', state: 'listening', source: 'firefox' });
       }
     }
@@ -75,9 +84,50 @@ if (!REAL) {
   writeRegistry(fakeManifest);
 }
 
+// Tono de 440 Hz para las páginas con sonido (Firefox va silenciado: media.volume_scale).
+function toneWav(seconds = 20, rate = 48000) {
+  const n = seconds * rate;
+  const wav = Buffer.alloc(44 + n * 2);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i += 1) wav.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / rate) * 12000), 44 + i * 2);
+  return wav;
+}
+const TONE = toneWav();
+
+// Voz sintética de Windows, en memoria (para la prueba con el motor real).
+const SPEECH_TEXT = 'Nobody knows what happened to the old captain after the war.';
+function speechWav() {
+  const script = `Add-Type -AssemblyName System.Speech
+$s = New-Object System.Speech.Synthesis.SpeechSynthesizer
+$v = $s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.TwoLetterISOLanguageName -eq 'en' } | Select-Object -First 1
+$s.SelectVoice($v.VoiceInfo.Name)
+$f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(48000, 'Sixteen', 'Mono')
+$m = New-Object IO.MemoryStream
+$s.SetOutputToAudioStream($m, $f)
+$s.Speak('${SPEECH_TEXT}')
+[Console]::Out.Write([Convert]::ToBase64String($m.ToArray()))`;
+  const pcm = Buffer.from(execFileSync('powershell.exe', ['-NoProfile', '-EncodedCommand',
+    Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 26 }), 'base64');
+  const silence = Buffer.alloc(48000 * 2 * 3);
+  const data = Buffer.concat([silence, pcm, silence]);
+  const head = toneWav(0);
+  head.writeUInt32LE(36 + data.length, 4);
+  head.writeUInt32LE(data.length, 40);
+  return Buffer.concat([head, data]);
+}
+const SPEECH = REAL ? speechWav() : null;
+
 // Páginas de prueba.
 const http = createServer((req, res) => {
   const path = req.url.split('?')[0];
+  if (path === '/tone.wav' || (path === '/speech.wav' && SPEECH)) {
+    res.setHeader('Content-Type', 'audio/wav');
+    res.end(path === '/tone.wav' ? TONE : SPEECH);
+    return;
+  }
   const file = path.startsWith('/ext/') ? join(extension, path.slice(5)) : join(here, 'pages', path.slice(1));
   try {
     res.setHeader('Content-Type', { js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml' }[file.split('.').pop()] || 'text/html');
@@ -96,12 +146,15 @@ const profile = mkdtempSync(join(tmpdir(), 'lc-e2e-'));
 const testCopy = mkdtempSync(join(tmpdir(), 'lc-ext-'));
 cpSync(extension, testCopy, { recursive: true, filter: (p) => !/node_modules|[\\/]tests([\\/]|$)/.test(p.slice(extension.length)) });
 appendFileSync(join(testCopy, 'background.js'), "\nbrowser.tabs.create({ url: 'popup/popup.html' });\n");
+// Y deja leer el texto de los subtítulos.
+const content = join(testCopy, 'content.js');
+writeFileSync(content, readFileSync(content, 'utf8').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })"));
 
 const browser = await puppeteer.launch({
   browser: 'firefox',
   executablePath: FIREFOX,
   userDataDir: profile,
-  headless: false,
+  headless: true, // sin ventanas en pantalla
   // Solo este Firefox temporal: permite al driver entrar en la página del add-on.
   env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1', LC_FAKE_PORT: String(tcp.address().port) },
   defaultViewport: { width: 1280, height: 720 },
@@ -111,6 +164,7 @@ const browser = await puppeteer.launch({
     'full-screen-api.transition-duration.enter': '0 0',
     'full-screen-api.transition-duration.leave': '0 0',
     'media.autoplay.default': 0,
+    'media.volume_scale': '0.0', // nunca suena nada
   },
 });
 const results = [];
@@ -177,12 +231,34 @@ try {
       let s;
       for (let i = 0; i < 600; i += 1) {
         s = await state();
-        if (['listening', 'error'].includes(s.engine.state) || s.problem) break;
+        // El vídeo de prueba es un stream: el add-on pasa a la captura de Firefox.
+        if ((s.engine.state === 'listening' && s.engine.source === 'firefox') || s.engine.state === 'error' || s.problem) break;
         await sleep(100);
       }
       assert.deepEqual([s.problem, s.engine.state, s.engine.source], [null, 'listening', 'firefox'],
         JSON.stringify(s));
     });
+    await check('el motor real subtitula el vídeo con su propio audio', async () => {
+      await toggleActive();
+      await page.goto(`${site}/sound.html?src=/speech.wav`);
+      await ext.evaluate(async (target) => {
+        const tab = (await browser.tabs.query({})).find((t) => t.url === target);
+        await browser.runtime.sendMessage({ type: 'toggle', tabId: tab.id });
+      }, `${site}/sound.html?src=/speech.wav`);
+      let text = '';
+      let s;
+      for (let i = 0; i < 300 && !/captain/i.test(text); i += 1) {
+        await sleep(100);
+        s = await state();
+        text = await page.evaluate(() => {
+          const host = [...document.documentElement.children].find((el) => el.hasAttribute('popover'));
+          return host?.shadowRoot?.textContent || '';
+        });
+      }
+      assert.match(text, /captain/i, `texto: "${text}" ${JSON.stringify(s.engine)}`);
+      assert.equal(s.engine.source, 'tab');
+    });
+
     await check('al apagar y pasar el tiempo de espera el motor se cierra', async () => {
       await toggleActive();
       const s = await state();
@@ -278,6 +354,36 @@ try {
       assert.ok((await overlay(frame))?.open, `sin overlay en el iframe: ${JSON.stringify({ frames: s.frames, captionFrame: s.captionFrame, all: frames.map((f) => [f.frameId, f.url.slice(-12)]) })}`);
       assert.ok(!(await overlay())?.open, 'overlay duplicado en la página principal');
       await page.screenshot({ path: join(output, '7-two-videos.png') });
+    });
+
+    await check('solo se manda al motor el audio del vídeo subtitulado', async () => {
+      await toggleActive();
+      const before = { audio: engine.audio, loud: engine.loud, sources: engine.sources.length };
+      await enable(`${site}/sound.html`);
+      for (let i = 0; i < 50 && engine.loud - before.loud < 5; i += 1) await sleep(100);
+      assert.deepEqual(engine.sources.slice(before.sources), ['tab']);
+      assert.ok(engine.loud - before.loud >= 5, `audio recibido: ${engine.audio - before.audio}`);
+      assert.equal((await state()).audio, 'tab');
+    });
+
+    await check('vídeo de otro dominio: el motor pasa a capturar Firefox', async () => {
+      await toggleActive();
+      const before = engine.sources.length;
+      const other = `http://localhost:${http.address().port}/tone.wav`;
+      await enable(`${site}/sound.html?src=${encodeURIComponent(other)}`);
+      for (let i = 0; i < 50 && engine.sources.length - before < 2; i += 1) await sleep(100);
+      assert.deepEqual(engine.sources.slice(before), ['tab', 'process']);
+    });
+
+    await check('capturando Firefox, otra pestaña con sonido silencia los subtítulos', async () => {
+      const before = engine.mutes.length;
+      const noisy = await browser.newPage();
+      await noisy.goto(`${site}/sound.html?otra`);
+      for (let i = 0; i < 50 && engine.mutes.length === before; i += 1) await sleep(100);
+      await noisy.close();
+      for (let i = 0; i < 80 && engine.mutes.length < before + 2; i += 1) await sleep(100);
+      await page.bringToFront();
+      assert.deepEqual(engine.mutes.slice(before), [true, false]);
     });
 
     await check('si el motor se cierra, Firefox lo vuelve a arrancar', async () => {

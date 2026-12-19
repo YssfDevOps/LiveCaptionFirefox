@@ -58,7 +58,7 @@ def speak(text: str, lang: str):
     script = _TTS.format(text=base64.b64encode(text.encode()).decode(), lang=lang)
     out = subprocess.run(["powershell.exe", "-NoProfile", "-EncodedCommand",
                           base64.b64encode(script.encode("utf-16-le")).decode()],
-                         capture_output=True, check=True).stdout
+                         capture_output=True, check=True, creationflags=subprocess.CREATE_NO_WINDOW).stdout
     data = json.loads(out)
     audio = np.frombuffer(base64.b64decode(data["audio"]), np.int16).astype(np.float32) / 32768
     return audio, [(w["text"], w["start"]) for w in data["words"]]

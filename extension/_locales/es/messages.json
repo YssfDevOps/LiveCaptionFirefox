@@ -35,8 +35,14 @@
   "statusEngineError": {
     "message": "Error en el motor"
   },
+  "statusTab": {
+    "message": "Escuchando este vídeo"
+  },
   "statusFirefox": {
     "message": "Escuchando Firefox"
+  },
+  "detailFirefox": {
+    "message": "el vídeo no lo permite, así que todo Firefox"
   },
   "statusSystem": {
     "message": "Escuchando todo el sistema"

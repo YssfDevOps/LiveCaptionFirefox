@@ -7,3 +7,4 @@ node_modules/
 extension/tests/output/
 web-ext-artifacts/
 .superpowers/
+engine/reports/

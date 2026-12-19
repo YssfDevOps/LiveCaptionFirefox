@@ -107,3 +107,48 @@ retraso).
 
 Tiempo real con voz limpia: Rápido saca el texto en 0,75–0,8 s y confirma en 0,67–0,69 s, con 0 %
 de errores (antes se colaba un «thank you» al final).
+
+## 2026-12-19: voz baja bajo música fuerte
+
+Con la banda sonora alta (Kill Bill) los subtítulos desaparecían: el detector de voz no oía nada
+bajo la música y Whisper tampoco. Nueva prueba con música orquestal sintética densa, con
+reverberación y percusión, a −6 y −12 dB respecto a la voz, y otra con explosiones, en inglés y
+español. Rápido (final / en pantalla / inventadas):
+
+| | Música fuerte | Ruido variado (la prueba de antes) |
+|---|---|---|
+| 0.3.x | 95,5 / 36,9 / 19,3 % | 10,7 / 13,9 / 5,2 % |
+| **0.4.0** | **46,0 / 21,1 / 9,6 %** | **11,1 / 14,8 / 5,0 %** |
+
+Cambio: un separador de voz MDX-Net (`Kim_Vocal_2`, de Ultimate Vocal Remover) en la GPU, sobre
+ONNX Runtime. Quita 20–25 dB de música y 13–18 dB de explosiones. En cada paso solo rehace la
+última ventana de 5,9 s: unos 95 ms en una RTX 5070 Ti.
+
+- El **detector de voz** escucha siempre la voz separada.
+- **Whisper** recibe la voz separada solo si, sin separar, el detector oye menos de la mitad de la
+  frase. Con voces de fondo, que el separador deja pasar, el audio original da mejor texto.
+
+Probado y descartado:
+
+| Variante | Música fuerte | Ruido variado | Por qué no |
+|---|---|---|---|
+| Whisper siempre con la voz separada | 38,0 / 17,7 / 9,5 % | 16,0 / 20,7 / 7,4 % | Empeora con voces de fondo: los artefactos del separador confunden a Whisper. |
+| Decidir por energía quitada (umbral ×1, ×2, ×4) | 38–48 / 18–22 / 10–11 % | 12–16 / 18 / 7–9 % | Lo mismo, algo menos. |
+| Decidir una vez por frase | 38,0 / 17,7 / 9,5 % | 15,4 / 19,1 / 10,0 % | Peor que decidir en cada pasada. |
+| Separar solo para el detector de voz | 79,9 / 57,7 / 44,5 % | 11,1 / 14,8 / 4,9 % | Con música fuerte, Whisper sigue sin entender. |
+| `large-v3` en lugar de Turbo | — | 14,6 / 14,3 / 5,1 % | Peor y unas dos veces más lento. |
+
+Con −12 dB la voz queda casi enterrada y el texto final sigue siendo malo (68–76 %), aunque lo que
+se muestra apenas inventa.
+
+## 2026-12-19: solo el audio del vídeo
+
+Antes el motor capturaba todo Firefox, así que el sonido de otra pestaña (u otra ventana) acababa
+en los subtítulos. Ahora el add-on toma el sonido del propio `<video>`
+(`createMediaElementSource`) y se lo pasa al motor, que ya no captura nada del sistema. El vídeo se
+sigue oyendo igual, con su volumen.
+
+Los vídeos con DRM, o servidos desde otro sitio sin permiso (CORS), no dejan leer su sonido. Para
+ellos se mantiene la captura de Firefox, y los subtítulos se pausan mientras otra pestaña suena.
+Antes de redirigir el sonido se comprueba que se puede, para no dejar el vídeo mudo. Si aun así
+llegan 10 s de silencio exacto con el vídeo sonando, también se vuelve a la captura de Firefox.

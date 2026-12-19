@@ -27,7 +27,7 @@ def synthesize(text: str, lang: str) -> np.ndarray:
     encoded = base64.b64encode(script.encode("utf-16-le")).decode()
     result = subprocess.run(
         ["powershell.exe", "-NoProfile", "-EncodedCommand", encoded],
-        capture_output=True, check=True,
+        capture_output=True, check=True, creationflags=subprocess.CREATE_NO_WINDOW,
     )
     pcm = np.frombuffer(base64.b64decode(result.stdout), dtype=np.int16)
     audio = pcm.astype(np.float32) / 32768

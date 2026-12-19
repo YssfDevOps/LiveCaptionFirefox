@@ -28,7 +28,7 @@ def lan_ip():
 
 
 def spawn(code):
-    process = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE)
+    process = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, creationflags=subprocess.CREATE_NO_WINDOW)
     process.stdout.readline()
     return process
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { IDLE_MS, initialState, nextDelay, reduce } from '../lib/protocol.js';
 
 const SETTINGS = { language: 'auto', preset: 'balanced', model: 'large-v3-turbo', fontScale: 1, position: 'bottom' };
-const START = { type: 'start', language: 'auto', preset: 'balanced', model: 'large-v3-turbo' };
+const START = { type: 'start', language: 'auto', preset: 'balanced', model: 'large-v3-turbo', source: 'tab' };
 const CAPTION = { type: 'caption', id: 1, committed: 'hola', partial: '', final: false, language: 'es' };
 const READY = [{ type: 'enable', tabId: 7 }, { type: 'message', data: { type: 'ready' } }];
 
@@ -139,10 +139,52 @@ test('los subtítulos van solo al frame con el mejor vídeo', () => {
   assert.deepEqual(out.toTab, [{ tabId: 7, frameId: 5, message: CAPTION }]);
 });
 
-test('cuando otro frame pasa a tener el mejor vídeo, el anterior se limpia', () => {
+test('cuando otro frame pasa a tener el mejor vídeo, el anterior se limpia y deja de capturar', () => {
   const out = run([...READY, { type: 'frameScore', tabId: 7, frameId: 0, score: 1000 },
     { type: 'frameScore', tabId: 7, frameId: 5, score: 9000 }]);
-  assert.deepEqual(out.toTab, [{ tabId: 7, frameId: 0, message: { type: 'clear' } }]);
+  assert.deepEqual(out.toTab, [
+    { tabId: 7, frameId: 0, message: { type: 'clear' } },
+    { tabId: 7, frameId: 0, message: { type: 'capture', on: false } },
+    { tabId: 7, frameId: 5, message: { type: 'capture', on: true } },
+  ]);
+});
+
+test('el frame del vídeo es el único que saca el audio', () => {
+  const out = run([...READY, { type: 'frameScore', tabId: 7, frameId: 3, score: 1000 }]);
+  assert.deepEqual(out.toTab, [{ tabId: 7, frameId: 3, message: { type: 'capture', on: true } }]);
+});
+
+test('si el vídeo no deja sacar su audio, el motor pasa a capturar Firefox', () => {
+  const events = [...READY, { type: 'frameScore', tabId: 7, frameId: 3, score: 1000 }];
+  assert.deepEqual(run([...events, { type: 'tabAudio', tabId: 7, frameId: 2 }]).send, []); // otro frame
+  const out = run([...events, { type: 'tabAudio', tabId: 7, frameId: 3 }]);
+  assert.equal(out.state.audio, 'process');
+  assert.deepEqual(out.send, [{ ...START, source: 'process' }]);
+});
+
+test('capturando Firefox, otra pestaña con sonido silencia los subtítulos', () => {
+  const events = [...READY, { type: 'frameScore', tabId: 7, frameId: 0, score: 1000 },
+    { type: 'tabAudio', tabId: 7, frameId: 0 }];
+  assert.deepEqual(run([...events, { type: 'audible', other: true }]).send, [{ type: 'mute', muted: true }]);
+  assert.deepEqual(run([...events, { type: 'audible', other: true }, { type: 'audible', other: false }]).send,
+    [{ type: 'mute', muted: false }]);
+});
+
+test('con el audio del vídeo, otra pestaña con sonido no importa', () => {
+  assert.deepEqual(run([...READY, { type: 'audible', other: true }]).send, []);
+});
+
+test('si ya sonaba otra pestaña al pasar a capturar Firefox, se arranca silenciado', () => {
+  const out = run([...READY, { type: 'audible', other: true }, { type: 'frameScore', tabId: 7, frameId: 0, score: 1 },
+    { type: 'tabAudio', tabId: 7, frameId: 0 }]);
+  assert.deepEqual(out.send, [{ ...START, source: 'process' }, { type: 'mute', muted: true }]);
+});
+
+test('activar otra pestaña vuelve a probar con el audio del vídeo', () => {
+  const out = run([...READY, { type: 'frameScore', tabId: 7, frameId: 0, score: 1 },
+    { type: 'tabAudio', tabId: 7, frameId: 0 }, { type: 'enable', tabId: 9 }]);
+  assert.equal(out.state.audio, 'tab');
+  assert.deepEqual(out.send, [START]);
 });
 
 test('un frame que se queda sin vídeo deja de recibir', () => {

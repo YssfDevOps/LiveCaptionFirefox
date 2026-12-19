@@ -35,8 +35,14 @@
   "statusEngineError": {
     "message": "Engine error"
   },
+  "statusTab": {
+    "message": "Listening to this video"
+  },
   "statusFirefox": {
     "message": "Listening to Firefox"
+  },
+  "detailFirefox": {
+    "message": "this video does not allow it, so all of Firefox"
   },
   "statusSystem": {
     "message": "Listening to the whole system"

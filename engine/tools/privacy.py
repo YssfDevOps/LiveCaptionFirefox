@@ -72,7 +72,7 @@ def firewall_blocks(python: str) -> bool:
             "try:\n socket.create_connection(('192.0.2.1', 443), timeout=3)\n"
             "except OSError as e:\n sys.exit(0 if getattr(e, 'winerror', None) == 10013 else 1)\n"
             "sys.exit(1)")
-    return subprocess.run([python, "-c", code]).returncode == 0
+    return subprocess.run([python, "-c", code], creationflags=subprocess.CREATE_NO_WINDOW).returncode == 0
 
 
 def count_captions(stdout, result: dict) -> None:
@@ -95,7 +95,7 @@ def main() -> int:
 
     engine = subprocess.Popen([sys.executable, "-m", "livecaptions"], cwd=ENGINE,
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                              stderr=subprocess.DEVNULL)
+                              stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
     reader = threading.Thread(target=count_captions, args=(engine.stdout, result), daemon=True)
     reader.start()
     write_message(engine.stdin, {"type": "start", "language": "auto", "preset": "balanced",
@@ -103,7 +103,7 @@ def main() -> int:
     speaker = None
     try:
         time.sleep(3)
-        speaker = subprocess.Popen(["powershell.exe", "-NoProfile", "-Command", SPEECH])
+        speaker = subprocess.Popen(["powershell.exe", "-NoProfile", "-Command", SPEECH], creationflags=subprocess.CREATE_NO_WINDOW)
         end = time.monotonic() + WATCH_S
         while time.monotonic() < end and engine.poll() is None:
             processes = tree(engine.pid)

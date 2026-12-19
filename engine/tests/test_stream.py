@@ -309,3 +309,40 @@ def test_one_noisy_sentence_does_not_change_the_session_language(fake, clock):
     fake.hints.clear()
     play(captions, clock, np.concatenate([voice(15, 16), silence(1)]))
     assert {current for current, _ in fake.hints} == {"es"}
+
+
+MUSIC = 1e7  # «música»: desplaza cada muestra fuera de lo que el VAD falso oye como voz
+
+
+def music_vad(audio):
+    return fake_vad(np.where(audio < MUSIC / 10, audio, 0))
+
+
+class Unmix:
+    """Separador falso que quita la «música»."""
+
+    def __call__(self, audio):
+        return np.where(audio >= MUSIC, audio - MUSIC, audio).astype(np.float32)
+
+
+class Doubler:
+    """Separador falso que deja la voz audible pero cambia sus muestras."""
+
+    def __call__(self, audio):
+        return audio * 2
+
+
+def test_voice_under_music_is_transcribed_from_the_separated_track(monkeypatch, clock):
+    monkeypatch.setattr(stream, "detect_speech", music_vad)
+    fake = FakeTranscriber(clock)
+    captions = CaptionStream(fake, PRESET, "en", clock, separator=Unmix())
+    out = play(captions, clock, np.concatenate([voice(0, 2) + MUSIC, silence(1)]))
+    assert out and out[-1].final and out[-1].committed == "w0 w1 w2 w3 w4"
+
+
+def test_audible_voice_is_transcribed_from_the_original(monkeypatch, clock):
+    monkeypatch.setattr(stream, "detect_speech", music_vad)
+    fake = FakeTranscriber(clock)
+    captions = CaptionStream(fake, PRESET, "en", clock, separator=Doubler())
+    out = play(captions, clock, np.concatenate([voice(0, 2), silence(1)]))
+    assert out and out[-1].committed == "w0 w1 w2 w3 w4"

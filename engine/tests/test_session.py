@@ -33,7 +33,7 @@ class FakeCapture:
 
 
 class FakeStream:
-    def __init__(self, *args):
+    def __init__(self, *args, **kwargs):
         self.steps = 0
 
     def feed(self, audio):
@@ -48,6 +48,7 @@ def run(monkeypatch, capture, loads=None):
     messages, got_caption = [], threading.Event()
     monkeypatch.setattr(session, "open_capture", lambda pid: capture)
     monkeypatch.setattr(session, "CaptionStream", FakeStream)
+    monkeypatch.setattr(session, "_separator", lambda: None)
     monkeypatch.setattr(session, "Transcriber", lambda model: (loads if loads is not None else []).append(model))
 
     def emit(message):

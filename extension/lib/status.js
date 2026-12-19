@@ -21,8 +21,9 @@ export function describe(state, tabId) {
       : { text: 'statusEngineError', detail: '', problem: true };
   }
   if (engine.state === 'listening') {
+    if (engine.source === 'tab') return { text: 'statusTab', detail: '', problem: false };
     return engine.source === 'firefox'
-      ? { text: 'statusFirefox', detail: '', problem: false }
+      ? { text: 'statusFirefox', detail: 'detailFirefox', problem: false }
       : { text: 'statusSystem', detail: 'detailSystem', problem: false };
   }
   if (engine.state === 'loading') return { text: 'statusLoading', detail: 'detailLoading', problem: false };

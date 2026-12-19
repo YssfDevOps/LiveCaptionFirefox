@@ -65,8 +65,11 @@ def _settings(message: dict) -> dict | str:
         return "Ajuste de retraso no válido."
     if model not in MODELS:
         return "Modelo no disponible."
+    # "tab": el add-on manda el audio del vídeo; si no (vídeo con DRM, add-on antiguo), se
+    # captura lo que suena en Firefox.
+    source = "tab" if message.get("source") == "tab" else "process"
     return {"language": None if language == "auto" else language, "preset": preset,
-            "model": model}
+            "model": model, "source": source}
 
 
 def serve(make_session: Callable, stdin: BinaryIO, stdout: BinaryIO,
@@ -89,6 +92,10 @@ def serve(make_session: Callable, stdin: BinaryIO, stdout: BinaryIO,
                     session = make_session(firefox_pid, settings, emit)
             elif kind == "stop":
                 emit({"type": "status", "state": "stopped"})
+            elif kind == "audio" and session is not None:
+                session.push(message.get("data"), message.get("rate"))
+            elif kind == "mute" and session is not None:
+                session.mute(message.get("muted") is True)
     finally:
         if session is not None:
             session.close()

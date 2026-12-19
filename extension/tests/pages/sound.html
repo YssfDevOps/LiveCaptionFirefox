@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><title>sound</title>
+<style>body{margin:0;background:#ddd} video{width:800px;height:450px;display:block;margin:40px}</style>
+<video loop></video>
+<script>
+// Tono de prueba; ?src= lo trae de otro dominio. La prueba silencia Firefox (media.volume_scale).
+const video = document.querySelector('video');
+video.src = new URLSearchParams(location.search).get('src') || '/tone.wav';
+video.play();
+</script>

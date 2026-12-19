@@ -21,6 +21,18 @@
       }
     },
     {
+      "name": "kim-vocal-2",
+      "source": "https://huggingface.co/datasets/SayanoAI/RVC-Studio",
+      "revision": "9755a919b5307090ee2f27e976a1e4136a21a343",
+      "folder": "MDXNET/",
+      "license": "MIT",
+      "note": "Separador de voz MDX-Net (Kim_Vocal_2, de KimberleyJensen para Ultimate Vocal Remover)",
+      "optional": false,
+      "files": {
+        "Kim_Vocal_2.onnx": "ce74ef3b6a6024ce44211a07be9cf8bc6d87728cc852a68ab34eb8e58cde9c8b"
+      }
+    },
+    {
       "name": "large-v3",
       "source": "https://huggingface.co/Systran/faster-whisper-large-v3",
       "revision": "edaa852ec7e145841d8ffdb056a99866b5f0a478",
